@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contacts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#A3A3A3;opacity:1}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 28px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 52px"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 48px; line-height: 52px; letter-spacing: -1px">Contacts</h1><button aria-label="Add contact" style="width: 52px; height: 52px; border: 0; border-radius: 50%; background: #171717; color: inherit; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></button></div><label style="height: 52px; box-sizing: border-box; padding: 0 18px; border-radius: 26px; background: #171717; color: #A3A3A3; display: flex; align-items: center; gap: 12px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5"></path></svg><input aria-label="Search contacts" placeholder="Search contacts" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #F5F5F5; font: inherit; font-size: 16px"></label><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{fav}}" as="f" hint-placeholder-count="4"><button style="padding: 0; border: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px"><span style="width: 76px; height: 76px; border-radius: 50%; background: {{f.b}}; color: {{f.c}}; display: flex; align-items: center; justify-content: center; font-family: Doto, monospace; font-weight: 900; font-size: 38px">{{f.i}}</span>{{f.n}}</button></sc-for></div>
+<div style="display: flex; gap: 14px"><div style="flex: 1; display: flex; flex-direction: column"><sc-for list="{{people}}" as="p" hint-placeholder-count="8"><button style="height: 58px; padding: 0; border: 0; background: transparent; color: inherit; display: grid; grid-template-columns: 44px 1fr; align-items: center; text-align: left"><span style="font-family: Doto, monospace; font-weight: 900; font-size: 30px">{{p.l}}</span><span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 500">{{p.n}}</span><span style="font-size: 13px; color: #A3A3A3">{{p.k}}</span></span></button></sc-for></div>
+<div aria-hidden="true" style="width: 14px; display: flex; flex-direction: column; justify-content: space-between; align-items: center"><sc-for list="{{az}}" as="a" hint-placeholder-count="26"><span style="width: {{a.s}}; height: {{a.s}}; border-radius: 50%; background: {{a.c}}"></span></sc-for></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":867}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const has = 'ADIKMNRST';
+    return {
+      fav: [['Meera', '#F5F5F5', '#111111'], ['Kabir', '#171717', '#F5F5F5'], ['Diya', '#171717', '#F5F5F5'], ['Rohan', '#171717', '#F5F5F5']].map(([n, b, c]) => ({ n, b, c, i: n[0] })),
+      people: [['A', 'Aarav', 'Mobile'], ['', 'Ananya', 'Work'], ['D', 'Diya', 'Mobile'], ['I', 'Ishaan', 'Mobile'], ['K', 'Kabir', 'Mobile'], ['M', 'Meera', 'Home'], ['N', 'Nisha', 'Work'], ['R', 'Rohan', 'Mobile']].map(([l, n, k]) => ({ l, n, k })),
+      az: Array.from({ length: 26 }, (_, i) => { const on = has.includes(String.fromCharCode(65 + i)); return { s: on ? '10px' : '5px', c: on ? '#F5F5F5' : '#4A4A4A' }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

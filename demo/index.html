@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="hi-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Osmium OS demo</title>
+<meta name="claude:search" content="Osmium OS demo: a working phone on the page that shows a monochrome, privacy-first Android OS. Tap, swipe or play the tour to see the boot animation, lock screen, home, app drawer, settings, privacy app, camera and calls. Black and white dot-matrix look, six themes. An interactive OS prototype or phone simulator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#dcdcd8,#1d1e1f);--ink:light-dark(#111,#f3f3f1);--quiet:light-dark(#4c4c49,#b4b4b0);--key:light-dark(#fff,#303133)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,5vw,72px);max-width:1120px;margin:auto;padding:24px 16px;align-items:start}
+#left{position:sticky;top:20px}
+#phone{--s:.8;width:calc(416px*var(--s));height:calc(893px*var(--s));position:relative}
+#body{width:416px;height:893px;padding:13px;border-radius:58px;background:#0b0b0b;box-shadow:inset 0 0 0 2px #4b4b4b,0 24px 50px #0005;transform:scale(var(--s));transform-origin:0 0}
+#screen{position:relative;width:390px;height:867px;border-radius:46px;overflow:hidden;background:var(--bg,#000);user-select:none;-webkit-user-select:none}
+#screen[data-key=Lock],#screen[data-key=Main],#screen[data-key=Boot]{touch-action:none}
+.stage{position:absolute;inset:0}.in{animation:in .24s ease-out}.in-back{animation:out .24s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(26px)}}@keyframes out{from{opacity:0;transform:scale(1.04)}}
+#stage button,#stage a{transition:background-color .2s,color .2s}
+.edge{position:absolute;z-index:3;touch-action:none}.l,.r{top:60px;bottom:40px;width:16px}.l{left:0}.r{right:0}.b{left:0;right:0;bottom:0;height:22px}.t{left:0;right:0;top:0;height:26px}
+.b::after{content:"";position:absolute;left:50%;bottom:7px;width:120px;height:5px;margin-left:-60px;border-radius:3px;background:#8b8b8b}
+.t::after{content:"";position:absolute;left:50%;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #242424}
+#toast{position:absolute;z-index:4;left:24px;right:24px;bottom:48px;padding:14px 18px;border-radius:22px;background:#fff;color:#111;font-size:15px;line-height:1.35;box-shadow:0 0 0 1px #0003}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+#keys button{height:44px;border:0;border-radius:14px;background:var(--key);color:var(--ink);font-size:14px;font-weight:500;padding:0}
+</style>
+<main>
+<div id="left"><div id="phone"><div id="body"><div id="screen"><div id="stage"></div><i class="edge l"></i><i class="edge r"></i><i class="edge t"></i><i class="edge b"></i><div id="toast" role="status" hidden></div></div></div></div>
+<div id="keys"><button id="kBack">Back</button><button id="kHome">Home</button><button id="kRecent">Recent</button><button id="kLock">Lock</button></div></div>
+<style>
+#title h1{margin:0;font:900 clamp(38px,6vw,60px)/1 Doto,monospace;letter-spacing:-2px}
+#side>p{margin:10px 0 20px;color:var(--quiet);max-width:46ch}
+#card{padding:20px;border-radius:26px;background:var(--ink);color:var(--page);min-height:176px}
+#card h2{margin:0;font-size:24px;line-height:1.2;font-weight:600}#card p{margin:8px 0 0}
+#state{display:inline-block;margin-top:14px;padding:3px 12px;border:1px solid currentColor;border-radius:20px;font-size:14px}
+#state.done{background:var(--page);color:var(--ink)}
+#go{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 26px}
+#go button{height:50px;padding:0 20px;border:0;border-radius:25px;background:var(--key);color:var(--ink);font-weight:600}
+#go #play{flex:1 1 180px;background:var(--ink);color:var(--page)}
+#list h3{margin:18px 0 8px;font-size:15px;font-weight:600}
+#list div{display:flex;flex-wrap:wrap;gap:6px}
+#list button{min-height:44px;padding:0 15px;border:0;border-radius:22px;background:var(--key);color:var(--ink);font-size:15px}
+#list button[aria-current=true]{background:var(--ink);color:var(--page)}
+#list b{margin-left:8px;font-size:13px;font-weight:600;text-decoration:underline}
+#note{margin:24px 0 0;font-size:14px;color:var(--quiet)}
+@media(max-width:719px){main{grid-template-columns:minmax(0,1fr);padding-top:14px}#left{position:static;justify-self:center}#side{grid-row:1;display:contents}#title{order:-1}#title h1{font-size:38px}#side>p{display:none}#card{min-height:0}}
+</style>
+<div id="side">
+<div id="title"><h1>Osmium OS</h1></div>
+<p>Phone par tap aur swipe karo, bilkul asli jaise. Ya poora demo apne aap chalao.</p>
+<div id="card" aria-live="polite"><h2 id="name">Boot animation</h2><p id="text"></p><span id="state"></span></div>
+<div id="go"><button id="play">Poora demo chalao</button><button id="prev">Pichla</button><button id="next">Agla</button></div>
+<div id="list"></div>
+<div id="note">Phone ke andar ke naam, number aur messages sirf namune hain.</div>
+</div>
+</main>
+<script src="screens.js"></script>
+<script src="phone.js"></script>
+</body></html>

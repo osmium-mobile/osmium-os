@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Permission request</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#A3A3A3;opacity:1}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 14px 14px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<div aria-hidden="true" style="height: 120px; display: flex; align-items: center; justify-content: center; color: #6B6B6B"><svg width="108" height="108" viewBox="0 0 108 108"><sc-for list="{{cam}}" as="q" hint-placeholder-count="20"><circle cx="{{q.x}}" cy="{{q.y}}" r="{{q.r}}" fill="currentColor"></circle></sc-for></svg></div>
+<div role="dialog" aria-label="Location request" style="padding: 24px 20px 20px; border-radius: 40px; background: #171717; display: flex; flex-direction: column; gap: 18px"><h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Camera wants to know where you are</h1>
+<div style="border-radius: 28px; overflow: hidden; background: #000000"><svg aria-hidden="true" width="310" height="217" viewBox="0 0 310 217" style="display: block"><sc-for list="{{map}}" as="q" hint-placeholder-count="40"><circle cx="{{q.x}}" cy="{{q.y}}" r="{{q.r}}" fill="{{q.c}}"></circle></sc-for></svg></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 5px; border-radius: 30px; background: #000000"><sc-for list="{{how}}" as="k" hint-placeholder-count="2"><button onClick="{{k.p}}" aria-pressed="{{k.on}}" style="height: 48px; border: 0; border-radius: 24px; background: {{k.b}}; color: {{k.c}}; font-size: 15px; font-weight: 600">{{k.n}}</button></sc-for></div>
+<span style="font-size: 14px; color: #A3A3A3">{{note}}</span>
+<div style="display: flex; flex-direction: column; gap: 8px"><button style="height: 58px; border: 0; border-radius: 29px; background: #F5F5F5; color: #111111; font-size: 16px; font-weight: 600">Do not allow</button><button style="height: 58px; border: 0; border-radius: 29px; background: #2A2A2A; color: #F5F5F5; font-size: 16px; font-weight: 600">Only this time</button><button style="height: 58px; border: 0; border-radius: 29px; background: #2A2A2A; color: #F5F5F5; font-size: 16px; font-weight: 600">While using the app</button></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":867}}'>
+const ICON = {
+  Phone: '011000000111000000111000000011000000001100000000110110000011111000001111000000110',
+  Messages: '011111110111111111111111111110101011111111111111111111011111110001100000001000000',
+  Contacts: '000111000001111100001111100000111000000000000001111100011111110111111111111111111',
+  Settings: '000111000010111010001111100111000111111000111111000111001111100010111010000111000',
+  Clock: '001111100010000010100010001100010001100011101100000001100000001010000010001111100',
+  Calculator: '111111111111111111000000000110111011110111011000000000110111011110111011000000000',
+  Calendar: '010000010111111111111111111100000001101010101100000001101010101100000001111111111',
+  Files: '000000000111100000111111111111111111100000001100000001100000001111111111000000000',
+  Gallery: '111111111100000001101100001101100001100000101100101111101111111111111111111111111',
+  Camera: '000111000111111111110000011100111001100111001100111001110000011111111111000000000',
+  Music: '000111111000111111000100001000100001000100001011100111111101111111101111011000110',
+  Recorder: '000111000000111000000111000010111010010111010010000010001111100000010000001111100',
+  Browser: '001111100010010010100010001111111111100010001111111111100010001010010010001111100',
+  Privacy: '111111111111111111111101111111000111111101111011111110001111100000111000000010000',
+  Themes: '001111100010001110100001111100001111100001111100001111100001111010001110001111100',
+  Store: '001111100010000010111111111111111111110111011111000111111111111111111111111111111'
+};
+const glyph = (n, p, k) => [...ICON[n]].flatMap((b, i) => (b === '1' ? [{ x: (i % 9 + .5) * p, y: (Math.floor(i / 9) + .5) * p, r: p * (k || .42) }] : []));
+const field = (w, h, p, f) => { const o = []; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const v = Math.max(0, Math.min(1, f(c, r))); const k = Math.round(42 + 203 * v); o.push({ x: (c + .5) * p, y: (r + .5) * p, r: p * (.16 + .26 * v), c: 'rgb(' + k + ',' + k + ',' + k + ')' }); } return o; };
+class Component extends DCLogic {
+  state = { exact: false };
+  renderVals() {
+    const e = this.state.exact;
+    return {
+      cam: glyph('Camera', 12), note: e ? 'It will know the exact building.' : 'It will only know the area, within about 3 km.',
+      map: field(20, 14, 15.5, (c, r) => { const d = Math.hypot(c - 11.5, r - 6.5); const road = Math.abs(r - 9 + Math.round(c * .2)) < .6 || Math.abs(c - 6 - Math.round(r * .2)) < .6; return e ? (d < 1 ? 1 : road ? .3 : .03) : d < 4.6 ? .85 : road ? .3 : .03; }),
+      how: [['Area', false], ['Exact', true]].map(([n, v]) => ({ n, on: v === e, b: v === e ? '#F5F5F5' : 'transparent', c: v === e ? '#111111' : '#F5F5F5', p: () => this.setState({ exact: v }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Osmium Privacy</string>
+    <string name="settings_summary">Who can see, hear and track you</string>
+    <string name="lockdown">Lockdown</string>
+    <string name="admin_why">Lets Lockdown lock the phone so that only your PIN, pattern or password opens it. It is used for nothing else.</string>
+    <color name="black">#000000</color>
+    <style name="Osmium" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:navigationBarColor">@color/black</item>
+        <item name="android:colorAccent">#FFFFFF</item>
+    </style>
+</resources>

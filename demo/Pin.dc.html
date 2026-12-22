@@ -1,0 +1,24 @@
+<helmet></helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 110px 40px 60px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 52px; line-height: 54px">Lockdown</h1><span style="font-size: 16px; color: #A3A3A3">Fingerprint is off. Enter your PIN</span></div>
+<div style="display: flex; gap: 18px"><sc-for list="{{d}}" as="k"><span style="width: 16px; height: 16px; border-radius: 50%; background: {{k.c}}"></span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(3, 84px); gap: 14px 22px"><sc-for list="{{n}}" as="k"><button onClick="{{k.p}}" aria-label="{{k.a}}" style="height: 84px; border: 0; border-radius: 50%; background: {{k.b}}; color: #F5F5F5; font-size: 28px">{{k.t}}</button></sc-for></div>
+</div>
+</x-dc>
+<script type="text/x-dc">
+class Component extends DCLogic {
+  state = { n: 0 };
+  renderVals() {
+    const n = this.state.n;
+    return {
+      d: [0, 1, 2, 3].map((i) => ({ c: i < n ? '#F5F5F5' : '#3D3D3D' })),
+      n: [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((t) => ({ t, a: t === '⌫' ? 'Delete' : String(t), b: t === '' || t === '⌫' ? 'transparent' : '#171717', p: () => {
+        if (t === '') return;
+        if (t === '⌫') return this.setState({ n: Math.max(0, n - 1) });
+        this.setState({ n: n + 1 });
+        if (n + 1 >= 4) setTimeout(() => { this.state.n = 0; phone.go('Main'); }, 180);
+      } }))
+    };
+  }
+}
+</script>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calculator</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#A3A3A3;opacity:1}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 28px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #E8E8E6; color: #111111">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 52px"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 48px; line-height: 52px; letter-spacing: -1px">Calculator</h1></div><div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px" aria-live="polite"><span style="min-height: 26px; font-size: 20px; color: #575757">{{past}}</span><span style="font-family: Doto, monospace; font-weight: 900; font-size: 76px; line-height: 80px; letter-spacing: -3px">{{now}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px"><sc-for list="{{keys}}" as="k" hint-placeholder-count="20"><button onClick="{{k.p}}" aria-label="{{k.a}}" style="aspect-ratio: 1 / 1; border: 0; border-radius: 50%; background: {{k.b}}; color: {{k.c}}; font-family: Doto, monospace; font-weight: 900; font-size: 34px">{{k.t}}</button></sc-for></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":867}}'>
+class Component extends DCLogic {
+  state = { cur: '450', acc: 1200, op: '+', fresh: false };
+  press(t) {
+    const s = this.state;
+    const show = (n) => String(Math.round(n * 1e6) / 1e6).slice(0, 8);
+    const run = () => { const a = s.acc, b = parseFloat(s.cur); return s.op === '+' ? a + b : s.op === '-' ? a - b : s.op === '\u00d7' ? a * b : b === 0 ? NaN : a / b; };
+    if (/^[0-9]$/.test(t)) return this.setState({ cur: s.fresh || s.cur === '0' ? t : (s.cur + t).slice(0, 8), fresh: false });
+    if (t === '.') return this.setState({ cur: s.fresh ? '0.' : s.cur.includes('.') ? s.cur : s.cur + '.', fresh: false });
+    if (t === 'C') return this.setState({ cur: '0', acc: null, op: null, fresh: false });
+    if (t === '<') return this.setState({ cur: s.cur.length > 1 ? s.cur.slice(0, -1) : '0' });
+    if (t === '%') return this.setState({ cur: show(parseFloat(s.cur) / 100) });
+    const r = s.op && s.acc !== null && !s.fresh ? run() : parseFloat(s.cur);
+    const bad = !Number.isFinite(r);
+    this.setState({ cur: bad ? 'Error' : show(r), acc: bad || t === '=' ? null : r, op: bad || t === '=' ? null : t, fresh: true });
+  }
+  renderVals() {
+    const s = this.state, name = { C: 'Clear', '<': 'Delete', '%': 'Percent', '\u00f7': 'Divide', '\u00d7': 'Multiply', '-': 'Minus', '+': 'Plus', '=': 'Equals', '.': 'Point' };
+    return {
+      now: s.cur, past: s.op ? s.acc + ' ' + s.op : '',
+      keys: ['C', '<', '%', '\u00f7', '7', '8', '9', '\u00d7', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '00', '='].map((t) => {
+        const op = '\u00f7\u00d7-+'.includes(t), eq = t === '=';
+        return { t, a: name[t] || t, b: eq ? '#111111' : op ? '#CFCFCC' : '#FFFFFF', c: eq ? '#F5F5F5' : '#111111', p: () => { if (t === '00') { if (!s.fresh && s.cur !== '0') this.setState({ cur: (s.cur + '00').slice(0, 8) }); } else this.press(t); } };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

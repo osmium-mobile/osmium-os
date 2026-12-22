@@ -1,0 +1,20 @@
+# signing key: must never be committed
+*.keystore
+*.jks
+*.p12
+password.txt
+pass.txt
+OSMIUM_KEY/
+osmium-key/
+# built files and downloads
+build/
+out/
+*.apk
+*.idsig
+*.zip
+*.gif
+sheet.png
+*.img
+*.tgz
+*_log.txt
+__pycache__/

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gallery</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#A3A3A3;opacity:1}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 28px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 52px"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 48px; line-height: 52px; letter-spacing: -1px">Gallery</h1><button aria-label="Search photos" style="width: 52px; height: 52px; border: 0; border-radius: 50%; background: #171717; color: inherit; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5"></path></svg></button></div><span style="font-size: 15px; color: #A3A3A3">December, 9 photos. Location is removed when you share.</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{pics}}" as="p" hint-placeholder-count="9"><button aria-label="{{p.a}}" style="aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 22px; overflow: hidden; background: #171717"><svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 90 120" preserveAspectRatio="xMidYMid slice"><sc-for list="{{p.d}}" as="d" hint-placeholder-count="20"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="#F5F5F5" fill-opacity="{{d.o}}"></circle></sc-for></svg></button></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px; border-radius: 32px; background: #171717"><button aria-pressed="true" style="height: 48px; border: 0; border-radius: 24px; background: #F5F5F5; color: #111111; font-size: 14px; font-weight: 600">Photos</button><button style="height: 48px; border: 0; border-radius: 24px; background: transparent; color: #F5F5F5; font-size: 14px; font-weight: 600">Albums</button><button style="height: 48px; border: 0; border-radius: 24px; background: transparent; color: #F5F5F5; font-size: 14px; font-weight: 600">Locked</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":867}}'>
+const ring = (x, y, cx, cy, R, w) => Math.abs(Math.hypot(x - cx, y - cy) - R) < w;
+const ART = [
+  (x, y) => Math.hypot(x - .68, y - .36) < .17 ? 1 : y > .85 + .12 * Math.sin(x * 7) ? .6 : .12,
+  (x, y) => .5 + .5 * Math.sin(Math.hypot(x - .5, y - .66) * 24),
+  (x, y) => y > .35 + Math.abs(x - .42) * 1.5 ? .9 : y > .75 + Math.abs(x - .85) * 1.3 ? .5 : .12,
+  (x, y) => .12 + .85 * Math.pow(Math.abs(Math.sin(y * 7 + Math.sin(x * 5) * 1.3)), 2),
+  (x, y) => Math.hypot(x - .5, y - .6) < .34 && Math.hypot(x - .66, y - .5) > .3 ? 1 : (x * 97 + y * 61) % 1 < .06 ? .7 : .1,
+  (x, y) => 1.33 - y < [.3, .75, .5, 1, .62, .38][Math.floor(x * 6)] ? .8 : .12,
+  (x, y) => .12 + .8 * x * (1 - y / 1.33),
+  (x, y) => ring(x, y, .36, .66, .24, .06) || ring(x, y, .66, .66, .24, .06) ? 1 : .12,
+  (x, y) => .15 + .8 * Math.pow(Math.abs(Math.sin((x + y) * 5)), 3)
+];
+const paint = (f, w, h, p) => { const o = []; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const v = Math.max(.08, Math.min(1, f((c + .5) / w, (r + .5) / w))); o.push({ x: (c + .5) * p, y: (r + .5) * p, r: p * (.12 + .36 * v), o: .25 + .75 * v }); } return o; };
+class Component extends DCLogic {
+  renderVals() { return { pics: ART.map((f, i) => ({ a: 'Photo ' + (i + 1), d: paint(f, 12, 16, 7.5) })) }; }
+}
+</script>
+</body>
+</html>

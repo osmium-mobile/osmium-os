@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Widget gallery</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 24px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+  <h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 52px; line-height: 52px; letter-spacing: -1px">Widgets</h1>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    <div style="height: 169px; box-sizing: border-box; padding: 12px; border-radius: 50%; background: #F5F5F5; display: flex">
+      <svg role="img" aria-label="Analog clock showing 11:47" viewBox="0 0 100 100" width="145" height="145"><g fill="#111111"><circle cx="50" cy="6" r="3"></circle><circle cx="94" cy="50" r="3"></circle><circle cx="50" cy="94" r="3"></circle><circle cx="6" cy="50" r="3"></circle><circle cx="72" cy="11.900" r="1.500"></circle><circle cx="88.100" cy="28" r="1.500"></circle><circle cx="88.100" cy="72" r="1.500"></circle><circle cx="72" cy="88.100" r="1.500"></circle><circle cx="28" cy="88.100" r="1.500"></circle><circle cx="11.900" cy="72" r="1.500"></circle><circle cx="11.900" cy="28" r="1.500"></circle><circle cx="28" cy="11.900" r="1.500"></circle></g><g stroke="#111111" stroke-linecap="round"><line x1="50" y1="50" x2="47.200" y2="25.200" stroke-width="6"></line><line x1="50" y1="50" x2="12.900" y2="42.900" stroke-width="3"></line></g><circle cx="50" cy="50" r="5" fill="#111111"></circle></svg>
+    </div>
+    <div style="height: 169px; box-sizing: border-box; padding: 16px; border-radius: 28px; background: #171717; display: flex; flex-direction: column; justify-content: space-between">
+      <span style="font-size: 14px; color: #A3A3A3">Next alarm</span>
+      <div><div style="font-family: Doto, monospace; font-weight: 900; font-size: 48px; line-height: 48px; letter-spacing: -2px">06:30</div><div style="font-size: 13px; color: #A3A3A3">Tomorrow</div></div>
+    </div>
+  </div>
+
+  <div style="box-sizing: border-box; padding: 16px; border-radius: 28px; background: #171717; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: #A3A3A3">2026, 9 days left</span><span style="font-family: Doto, monospace; font-weight: 900; font-size: 26px; line-height: 26px">97%</span></div>
+    <div role="img" aria-label="356 of 365 days passed" style="display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="365"><span style="aspect-ratio: 1 / 1; border-radius: 50%; background: {{d.color}}"></span></sc-for>
+    </div>
+  </div>
+
+  <div style="box-sizing: border-box; padding: 16px; border-radius: 28px; background: #171717; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 14px; color: #A3A3A3">Who used what today</span>
+    <sc-for list="{{log}}" as="r" hint-placeholder-count="3">
+      <div style="display: grid; grid-template-columns: 84px 1fr auto; align-items: center; font-size: 15px"><span style="font-weight: 600">{{r.app}}</span><span>{{r.what}}</span><span style="color: #A3A3A3; font-size: 14px">{{r.when}}</span></div>
+    </sc-for>
+  </div>
+
+  <div style="box-sizing: border-box; padding: 12px 12px 12px 16px; border-radius: 28px; background: #F5F5F5; color: #111111; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 15px; font-weight: 600">{{playLabel}}</span>
+      <div aria-hidden="true" style="display: flex; align-items: center; gap: 4px; height: 32px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="30"><span style="width: 4px; height: {{b.h}}; border-radius: 2px; background: {{b.c}}"></span></sc-for></div>
+    </div>
+    <button onClick="{{toggle}}" aria-label="{{playAction}}" style="width: 64px; height: 64px; border: 0; border-radius: 50%; background: #111111; color: #F5F5F5; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="{{icon}}"></path></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":867}}'>
+class Component extends DCLogic {
+  state = { playing: true };
+  renderVals() {
+    const p = this.state.playing;
+    return {
+      days: Array.from({ length: 365 }, (_, i) => ({ color: i < 356 ? '#F5F5F5' : '#4A4A4A' })),
+      log: [
+        { app: 'Camera', what: 'Location', when: '10:12' },
+        { app: 'Phone', what: 'Microphone', when: '09:48' },
+        { app: 'Browser', what: 'Blocked: camera', when: '09:05' }
+      ],
+      bars: Array.from({ length: 30 }, (_, i) => ({ h: (p ? 8 + Math.round(12 * Math.abs(Math.sin(i * 0.9)) + 12 * Math.abs(Math.sin(i * 0.37))) : 6) + 'px', c: i < 13 ? '#111111' : '#A8A8A8' })),
+      playLabel: p ? 'Playing' : 'Paused',
+      playAction: p ? 'Pause' : 'Play',
+      icon: p ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z',
+      toggle: () => this.setState({ playing: !p })
+    };
+  }
+}
+</script>
+</body>
+</html>

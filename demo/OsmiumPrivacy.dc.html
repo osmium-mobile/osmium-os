@@ -1,0 +1,53 @@
+<helmet></helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 40px 20px 0; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{home}}"><div>
+<svg role="img" aria-label="Privacy" width="246" height="42" viewBox="0 0 246 42" style="display: block"><sc-for list="{{dots}}" as="q"><circle cx="{{q.x}}" cy="{{q.y}}" r="2.4" fill="{{q.c}}"></circle></sc-for></svg>
+<div style="padding: 28px 4px 10px; font-size: 14px; color: #A3A3A3">Protection</div>
+<sc-for list="{{prot}}" as="r"><button onClick="{{r.p}}" style="width: 100%; min-height: 64px; box-sizing: border-box; margin: 0 0 6px; padding: 12px 18px; border: 0; border-radius: 18px; background: #171717; color: #F5F5F5; display: flex; align-items: center; gap: 14px; text-align: left"><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px">{{r.t}}</span><span style="font-size: 13px; color: #A3A3A3">{{r.s}}</span></span><span style="font-size: 16px; font-weight: 500; color: {{r.c}}">{{r.e}}</span></button></sc-for>
+<div style="padding: 22px 4px 10px; font-size: 14px; color: #A3A3A3">Who has access</div>
+<sc-for list="{{groups}}" as="r"><button onClick="{{r.p}}" style="width: 100%; min-height: 64px; box-sizing: border-box; margin: 0 0 6px; padding: 12px 18px; border: 0; border-radius: 18px; background: #171717; color: #F5F5F5; display: flex; align-items: center; gap: 14px; text-align: left"><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px">{{r.t}}</span><span style="font-size: 13px; color: #A3A3A3">{{r.s}}</span></span><span style="font-size: 16px; font-weight: 500; color: {{r.c}}">{{r.e}}</span></button></sc-for>
+<div style="padding: 16px 4px 44px; font-size: 13px; color: #A3A3A3">This app has no internet permission. What it finds stays on this phone.</div>
+</div></sc-if>
+<sc-if value="{{inside}}"><div style="padding-bottom: 44px">
+<button onClick="{{back}}" style="height: 48px; padding: 0; border: 0; background: transparent; color: #A3A3A3; font-size: 15px">‹&nbsp; Privacy</button>
+<h1 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 500">{{title}}</h1><div style="font-size: 15px; color: #A3A3A3">{{why}}</div>
+<sc-for list="{{lists}}" as="l"><div><div style="padding: 26px 4px 10px; font-size: 14px; color: #A3A3A3">{{l.h}}</div>
+<sc-for list="{{l.a}}" as="r"><button onClick="{{r.p}}" style="width: 100%; min-height: 64px; box-sizing: border-box; margin: 0 0 6px; padding: 12px 18px; border: 0; border-radius: 18px; background: #171717; color: #F5F5F5; display: flex; align-items: center; gap: 14px; text-align: left"><span style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; background: #F5F5F5; color: #111111; display: flex; align-items: center; justify-content: center; font-weight: 600">{{r.i}}</span><span style="display: flex; flex-direction: column"><span style="font-size: 17px">{{r.t}}</span><span style="font-size: 13px; color: #A3A3A3">{{r.s}}</span></span></button></sc-for></div></sc-for>
+</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc">
+const L = { P: '11110100011000111110100001000010000', R: '11110100011000111110101001001010001', I: '11111001000010000100001000010011111', V: '10001100011000110001100010101000100', A: '01110100011000111111100011000110001', C: '01110100011000010000100001000101110', Y: '10001100010101000100001000010000100' };
+const DOTS = [...'PRIVACY'].flatMap((ch, n) => [...L[ch]].map((b, i) => ({ x: (n * 6 + i % 5 + .5) * 6, y: (Math.floor(i / 5) + .5) * 6, c: b === '1' ? '#F5F5F5' : '#1F1F1F' })));
+// [name, why, your apps, system apps]
+const DATA = [
+  ['Camera', 'Can take photos and video', ['Chat app', 'Payments app'], ['Camera']],
+  ['Microphone', 'Can record sound', ['Chat app'], ['Camera', 'Phone', 'Recorder']],
+  ['Location', 'Can see where you are', ['Maps:Allowed all the time', 'Weather'], ['Camera']],
+  ['SMS', 'Can read messages, OTPs included', ['Payments app'], ['Messages', 'Phone']],
+  ['Contacts', 'Can read your contact list', ['Chat app'], ['Contacts', 'Messages', 'Phone']],
+  ['Call history', 'Can see who you called', [], ['Phone']],
+  ['Screen reading', 'Accessibility access: can read and press anything on screen', [], []],
+  ['Notification reading', 'Can read every notification', [], ['Launcher']],
+  ['Known trackers', 'Analytics, ad and hidden helper apps found on this phone', [], []]
+];
+class Component extends DCLogic {
+  state = { open: -1, dns: true, hide: true, lock: false };
+  back() { if (this.state.open < 0) return false; this.setState({ open: -1 }); return true; }
+  renderVals() {
+    const s = this.state, g = DATA[s.open], set = (k) => () => this.setState({ [k]: !s[k] }), oo = (v) => (v ? 'On' : 'Off'), cc = (v) => (v ? '#F5F5F5' : '#A3A3A3');
+    const app = (x) => { const [t, n] = x.split(':'); return { t, s: n || '', i: t[0], p: () => phone.toast('Asli phone par ' + t + ' ki settings khulegi. Wahin se access band hoga.') }; };
+    return {
+      home: !g, inside: !!g, dots: DOTS, back: () => this.back(),
+      prot: [
+        { t: 'Block trackers and ads', s: s.dns ? 'On, through dns.adguard-dns.com' : 'Off', e: oo(s.dns), c: cc(s.dns), p: set('dns') },
+        { t: 'Hide lock screen messages', s: s.hide ? 'Message text stays hidden until you unlock' : 'Message text can show on the lock screen', e: oo(s.hide), c: cc(s.hide), p: set('hide') },
+        { t: 'Lockdown', s: s.lock ? 'Locks now. Only your PIN opens it, not fingerprint' : 'Tap to allow this, then use it here or from quick settings', e: s.lock ? 'Lock' : 'Set up', c: '#F5F5F5', p: () => { if (s.lock) phone.go('Pin'); else { this.setState({ lock: true }); phone.toast('Lockdown taiyaar. Ab Lock dabao.'); } } }
+      ],
+      groups: DATA.map(([t, , a, b], i) => { const n = a.length + b.length; return { t, s: n ? a.length + ' of your apps, ' + b.length + ' system' : 'None', e: String(n), c: cc(n), p: () => { if (n) this.setState({ open: i }); } }; }),
+      title: g ? g[0] : '', why: g ? g[1] : '',
+      lists: g ? [['Your apps', g[2]], ['System apps', g[3]]].filter((x) => x[1].length).map(([h, a]) => ({ h, a: a.map(app) })) : []
+    };
+  }
+}
+</script>

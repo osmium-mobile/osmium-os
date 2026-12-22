@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Animations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Geist:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input::placeholder{color:#A3A3A3;opacity:1}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 28px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<h1 style="position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%)">Animations</h1><div role="img" aria-label="{{desc}}" style="align-self: center"><svg aria-hidden="true" width="350" height="574" viewBox="0 0 350 574" style="display: block"><sc-for list="{{art}}" as="q" hint-placeholder-count="40"><circle cx="{{q.x}}" cy="{{q.y}}" r="{{q.r}}" fill="{{q.c}}"></circle></sc-for></svg></div>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 18px; font-weight: 600">{{k}}</span><span style="font-size: 14px; color: #A3A3A3">{{desc}}</span></span><button onClick="{{play}}" style="width: 92px; height: 48px; border: 0; border-radius: 24px; background: #171717; color: #F5F5F5; font-size: 14px; font-weight: 600">{{playName}}</button></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{tab}}" as="s" hint-placeholder-count="3"><button onClick="{{s.p}}" aria-pressed="{{s.on}}" style="height: 56px; border: 0; border-radius: 28px; background: {{s.b}}; color: {{s.c}}; font-size: 15px; font-weight: 600">{{s.n}}</button></sc-for></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":867}}'>
+const ICON = {
+  Phone: '011000000111000000111000000011000000001100000000110110000011111000001111000000110',
+  Messages: '011111110111111111111111111110101011111111111111111111011111110001100000001000000',
+  Contacts: '000111000001111100001111100000111000000000000001111100011111110111111111111111111',
+  Settings: '000111000010111010001111100111000111111000111111000111001111100010111010000111000',
+  Clock: '001111100010000010100010001100010001100011101100000001100000001010000010001111100',
+  Calculator: '111111111111111111000000000110111011110111011000000000110111011110111011000000000',
+  Calendar: '010000010111111111111111111100000001101010101100000001101010101100000001111111111',
+  Files: '000000000111100000111111111111111111100000001100000001100000001111111111000000000',
+  Gallery: '111111111100000001101100001101100001100000101100101111101111111111111111111111111',
+  Camera: '000111000111111111110000011100111001100111001100111001110000011111111111000000000',
+  Music: '000111111000111111000100001000100001000100001011100111111101111111101111011000110',
+  Recorder: '000111000000111000000111000010111010010111010010000010001111100000010000001111100',
+  Browser: '001111100010010010100010001111111111100010001111111111100010001010010010001111100',
+  Privacy: '111111111111111111111101111111000111111101111011111110001111100000111000000010000',
+  Themes: '001111100010001110100001111100001111100001111100001111100001111010001110001111100',
+  Store: '001111100010000010111111111111111111110111011111000111111111111111111111111111111'
+};
+const glyph = (n, p, k) => [...ICON[n]].flatMap((b, i) => (b === '1' ? [{ x: (i % 9 + .5) * p, y: (Math.floor(i / 9) + .5) * p, r: p * (k || .42) }] : []));
+const field = (w, h, p, f) => { const o = []; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const v = Math.max(0, Math.min(1, f(c, r))); const k = Math.round(42 + 203 * v); o.push({ x: (c + .5) * p, y: (r + .5) * p, r: p * (.16 + .26 * v), c: 'rgb(' + k + ',' + k + ',' + k + ')' }); } return o; };
+class Component extends DCLogic {
+  state = { k: 'Charging', t: 40, on: true };
+  componentDidMount() { this.mq = matchMedia('(prefers-reduced-motion: reduce)'); this.go = () => { clearInterval(this.timer); if (this.state.on && !this.mq.matches) this.timer = setInterval(() => this.setState({ t: (this.state.t + 1) % 60 }), 50); }; this.go(); this.mq.addEventListener('change', this.go); }
+  componentWillUnmount() { clearInterval(this.timer); this.mq.removeEventListener('change', this.go); }
+  renderVals() {
+    const { k, t, on } = this.state, W = 25, H = 41, ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+    const F = {
+      Charging: (c, r) => { const level = H - ease(t / 32) * H * .78, w = Math.sin(c * .5 + t * .1047 * 2) * 1.2; return r > level + w ? .35 + .65 * Math.max(0, 1 - Math.abs(r - (H - t * 1.1)) / 7) : .02; },
+      Unlock: (c, r) => { const d = Math.hypot(c - 24, r - 15), R = ease(t / 42) * 46; return d < R - 6 ? .04 : Math.max(.04, 1 - Math.abs(d - R + 2) / 4) * (t > 48 ? .3 : 1); },
+      'Open app': (c, r) => { const e = ease((t - 8) / 26), x = c - 12, y = r - 20, hw = 5.5 + e * 8, hh = 5.5 + e * 16; const inside = Math.abs(x) <= hw && Math.abs(y) <= hh, a = x + 4, b = y + 4; const ic = a >= 0 && a < 9 && b >= 0 && b < 9 && ICON.Messages[b * 9 + a] === '1'; return ic ? 1 - e * .85 : inside && (Math.abs(x) > hw - 1.2 || Math.abs(y) > hh - 1.2) ? .9 : inside ? .14 + .1 * e : .02; }
+    };
+    const desc = { Charging: 'Dots fill to the battery level', Unlock: 'Ripple starts at the side sensor', 'Open app': 'The icon grows into the app' };
+    return {
+      k, desc: desc[k], art: field(W, H, 14, F[k]), playName: on ? 'Pause' : 'Play',
+      play: () => { this.state.on = !on; this.go(); this.setState({ on: !on }); },
+      tab: Object.keys(F).map((n) => ({ n, on: n === k, b: n === k ? '#F5F5F5' : '#171717', c: n === k ? '#111111' : '#F5F5F5', p: () => this.setState({ k: n, t: this.mq && this.mq.matches ? 40 : 0 }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
