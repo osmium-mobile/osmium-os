@@ -1,6 +1,6 @@
 # Osmium OS
 
-A monochrome, privacy-first Android for the POCO M2 Pro (`gram`), built in modules on top of crDroid 13.2 (Android 17).
+A monochrome, privacy-first Android, built in modules. The apps and modules are made to work on many phones; the POCO M2 Pro (`gram`) with crDroid 13.2 (Android 17) is the first one we build and test on.
 
 | Folder | What it is | State |
 |---|---|---|
@@ -12,9 +12,19 @@ A monochrome, privacy-first Android for the POCO M2 Pro (`gram`), built in modul
 
 ## Compatibility
 
-Osmium OS is made for the **POCO M2 Pro**. It has not been installed as a full OS on any phone yet.
+Osmium has three layers. Only the last one depends on the phone.
 
-### Phones
+| Layer | Works on | Needs |
+|---|---|---|
+| **Osmium apps** | Any phone with Android 10 or newer | Nothing special: no root, no unlocked bootloader |
+| **Osmium modules** | Meant for any phone whose system is close to stock Android, such as crDroid or LineageOS | Unlocked bootloader and Magisk |
+| **Base system** | One build per phone family | A crDroid or similar build made for that exact phone |
+
+To bring Osmium to another phone, install a base system made for it, then add the same apps and modules. Phones that keep their maker's own system (One UI, HyperOS, ColorOS) can use the apps, but the modules may not work there.
+
+It has not been installed as a full OS on any phone yet.
+
+### Base system: phones
 
 | Phone | Codename | Status |
 |---|---|---|
@@ -25,7 +35,7 @@ Osmium OS is made for the **POCO M2 Pro**. It has not been installed as a full O
 | Redmi Note 9 Pro Max | `excalibur` | Untested |
 | Redmi Note 10 Lite | `curtana` | Untested |
 
-These phones share the Snapdragon 720G and one crDroid build, `miatoll`, so Osmium may work on all of them.
+These phones share the Snapdragon 720G and one crDroid build, `miatoll`, so the full OS may work on all of them. Other phones need their own base build.
 
 **Not compatible:** Redmi Note 9 (without "Pro") and Redmi Note 9 Pro 5G. The names are close, but they are different phones. Never flash a `miatoll` build on them.
 
@@ -36,7 +46,7 @@ These phones share the Snapdragon 720G and one crDroid build, `miatoll`, so Osmi
 | Osmium Privacy app | Android 10 or newer, any phone | POCO M2 Pro, MIUI 14, Android 12: installs and opens |
 | Privacy app switches for tracker blocking and lock screen messages | The Osmium module; without it they open the system settings page | Not tested |
 | "Osmium Privacy" row in Settings | The Osmium module | Not tested |
-| Boot animation, theme and privacy modules | Unlocked bootloader, Magisk, crDroid 13.2 (Android 17) | Not tested |
+| Boot animation, theme and privacy modules | Unlocked bootloader, Magisk; built for crDroid 13.2 (Android 17) | Not tested |
 | Demo | Any current web browser | Chrome |
 
 Unlocking the bootloader erases the phone. Back up first, and try this only on a phone you can afford to reset.
@@ -55,6 +65,9 @@ sh apps/privacy/build.sh
 
 ## Rules
 
+- Nothing in `apps` or `modules` may depend on one phone model. Phone-specific work goes in its own `devices/<codename>` folder.
+- Apps support Android 10 and newer, use only standard Android features, and fit any screen size.
+- If a phone lacks a feature, the app opens the matching system page or hides the option. It never crashes.
 - The signing key never goes into this repository. Android accepts an update only if it has the same key.
 - App ids start with `os.osmium.` and never change after release.
 - Raise `versionCode` in the manifest for every release.
