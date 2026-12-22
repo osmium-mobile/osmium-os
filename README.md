@@ -10,6 +10,37 @@ A monochrome, privacy-first Android for the POCO M2 Pro (`gram`), built in modul
 | `design/screens` | The 34 screen designs | Design |
 | `demo` | The whole phone as a web page; open `index.html` | Works |
 
+## Compatibility
+
+Osmium OS is made for the **POCO M2 Pro**. It has not been installed as a full OS on any phone yet.
+
+### Phones
+
+| Phone | Codename | Status |
+|---|---|---|
+| POCO M2 Pro | `gram` | Main device. Privacy app opens on it; the full OS is not tested yet |
+| Redmi Note 9S | `curtana` | Untested |
+| Redmi Note 9 Pro (India) | `curtana` | Untested |
+| Redmi Note 9 Pro (Global) | `joyeuse` | Untested |
+| Redmi Note 9 Pro Max | `excalibur` | Untested |
+| Redmi Note 10 Lite | `curtana` | Untested |
+
+These phones share the Snapdragon 720G and one crDroid build, `miatoll`, so Osmium may work on all of them.
+
+**Not compatible:** Redmi Note 9 (without "Pro") and Redmi Note 9 Pro 5G. The names are close, but they are different phones. Never flash a `miatoll` build on them.
+
+### Parts
+
+| Part | Needs | Tested on |
+|---|---|---|
+| Osmium Privacy app | Android 10 or newer, any phone | POCO M2 Pro, MIUI 14, Android 12: installs and opens |
+| Privacy app switches for tracker blocking and lock screen messages | The Osmium module; without it they open the system settings page | Not tested |
+| "Osmium Privacy" row in Settings | The Osmium module | Not tested |
+| Boot animation, theme and privacy modules | Unlocked bootloader, Magisk, crDroid 13.2 (Android 17) | Not tested |
+| Demo | Any current web browser | Chrome |
+
+Unlocking the bootloader erases the phone. Back up first, and try this only on a phone you can afford to reset.
+
 ## Build
 
 Needs Ubuntu packages `openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange android-sdk-platform-23` and Python with `cairocffi pillow`.
