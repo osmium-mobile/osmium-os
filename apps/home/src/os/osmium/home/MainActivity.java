@@ -93,6 +93,7 @@ public final class MainActivity extends Activity {
     private LauncherApps launcherApps;
     private Typeface dot, text, bold;
     private Skin skin;
+    private boolean fromThemes;
 
     private List<App> apps = new ArrayList<App>();
     private final List<App> shown = new ArrayList<App>();
@@ -130,6 +131,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        Skin now = Skin.chosen(this);
+        if (now != null ? !now.same(skin) : fromThemes) build(); // the theme changed while we were away
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_TIME_TICK);
         f.addAction(Intent.ACTION_TIME_CHANGED);
@@ -390,7 +393,9 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- building the screens
 
     private void build() {
-        skin = Skin.at(prefs.getInt("theme", 0));
+        skin = Skin.chosen(this);
+        fromThemes = skin != null; // Osmium Themes decides when it is there
+        if (!fromThemes) skin = Skin.at(prefs.getInt("theme", 0));
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (skin.light) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // 0x10: light navigation bar
         getWindow().getDecorView().setSystemUiVisibility(flags);
@@ -454,12 +459,12 @@ public final class MainActivity extends Activity {
             LinearLayout cards = row();
             if (showBattery) {
                 batteryText = label("", dot, 26, skin.fg);
-                batteryDots = new DotGrid(this, skin.fg, skin.dim);
+                batteryDots = new DotGrid(this, skin.accent, skin.dim);
                 cards.addView(card("Battery", batteryText, batteryDots), new LinearLayout.LayoutParams(0, dp(168), 1));
             }
             if (showYear) {
                 yearText = label("", dot, 26, skin.fg);
-                yearDots = new DotGrid(this, skin.fg, skin.dim);
+                yearDots = new DotGrid(this, skin.accent, skin.dim);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(168), 1);
                 if (showBattery) lp.leftMargin = dp(12);
                 cards.addView(card("Year", yearText, yearDots), lp);
@@ -651,7 +656,17 @@ public final class MainActivity extends Activity {
         v.addView(label("Theme", text, 14, skin.mute), top(24));
         int current = Arrays.asList(Skin.ALL).indexOf(skin);
         LinearLayout line = null;
-        for (int i = 0; i < Skin.ALL.length; i++) {
+        if (fromThemes) {
+            TextView open = pill("Open Osmium Themes", true);
+            open.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) {
+                    Intent i = getPackageManager().getLaunchIntentForPackage("os.osmium.themes");
+                    if (i != null) startActivity(i);
+                }
+            });
+            v.addView(open, top(8));
+        }
+        for (int i = 0; i < Skin.ALL.length && !fromThemes; i++) {
             if (i % 3 == 0) {
                 line = row();
                 v.addView(line, top(8));

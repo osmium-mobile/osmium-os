@@ -50,7 +50,7 @@ mods={
 'Osmium-02-monochrome-theme':('Monochrome theme','System-wide black and white colours, dark mode on',{'service.sh':WAIT+THEME+DONE,'uninstall.sh':'#!/system/bin/sh\n(until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done; settings delete secure theme_customization_overlay_packages; cmd uimode night auto) &\n'}),
 'Osmium-03-privacy-defaults':('Privacy defaults','Tracker-blocking DNS, no background Wi-Fi/Bluetooth scanning, private lock screen',{'service.sh':WAIT+PRIV+DONE,'uninstall.sh':'#!/system/bin/sh\n(until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done; settings put global private_dns_mode opportunistic; settings delete global private_dns_specifier; settings put secure lock_screen_allow_private_notifications 1) &\n'}),
 'Osmium-04-privacy-app':('Osmium Privacy','Privacy app, Settings page and Lockdown tile',{'system/app/OsmiumPrivacy/OsmiumPrivacy.apk':open('../apps/privacy/OsmiumPrivacy.apk','rb').read(),'service.sh':APPS}),
-'Osmium-05-apps':('Osmium apps','Home, Gallery and Camera as part of the system',{**app('Home'),**app('Gallery'),**app('Camera'),'post-fs-data.sh':LENS}),
+'Osmium-05-apps':('Osmium apps','Home, Gallery, Camera and Themes as part of the system',{**app('Home'),**app('Gallery'),**app('Camera'),**app('Themes'),'post-fs-data.sh':LENS,'service.sh':APPS.replace('os.osmium.privacy','os.osmium.themes')}),
 }
 for f,(name,desc,files) in mods.items():
     with zipfile.ZipFile(f'out/{f}.zip','w',zipfile.ZIP_DEFLATED) as z:

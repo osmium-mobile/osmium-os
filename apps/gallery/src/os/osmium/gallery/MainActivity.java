@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Skin now = Skin.shared(this);
-        if (root == null || now != skin) {
+        if (root == null || !now.same(skin)) {
             skin = now;
             build();
         }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: sh apps/test.sh home|gallery|camera     Build the app first. Writes apps/out/Test<App>.apk, run on a phone with:
+# Usage: sh apps/test.sh home|gallery|camera|themes     Build the app first. Writes apps/out/Test<App>.apk, run on a phone with:
 #   adb install -t apps/out/TestHome.apk && adb shell am instrument -w os.osmium.home.test/os.osmium.home.Tests
 set -e
 cd "$(dirname "$0")"

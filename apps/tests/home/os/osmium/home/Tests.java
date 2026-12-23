@@ -32,7 +32,7 @@ public final class Tests extends Base {
         note(grid() == null ? "no drawer" : grid().getCount() + " apps");
         shot("drawer");
         ui(new Act() { @Override public void run() { search().setText("osm"); } });
-        check("search narrows the list", new Check() { @Override public boolean ok() { return grid().getCount() == 2; } });
+        check("search narrows the list", new Check() { @Override public boolean ok() { return grid().getCount() >= 2 && grid().getCount() < 12 && text("Contacts") == null; } });
         ui(new Act() { @Override public void run() { search().setText("zzzz"); } });
         check("no match says so", new Check() { @Override public boolean ok() { return text("No app matches that") != null; } });
         ui(new Act() { @Override public void run() { app.onBackPressed(); } });

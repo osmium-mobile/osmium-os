@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: sh apps/build.sh home|gallery|camera        Writes apps/out/<App>.apk
+# Usage: sh apps/build.sh home|gallery|camera|themes        Writes apps/out/<App>.apk
 set -e
 cd "$(dirname "$0")"
 APP=$1; NAME=Osmium$(echo "$APP" | cut -c1 | tr a-z A-Z)$(echo "$APP" | cut -c2-)

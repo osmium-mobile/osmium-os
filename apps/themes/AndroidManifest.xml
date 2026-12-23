@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="os.osmium.themes"
+    android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
+    <!-- Deliberately no INTERNET permission. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+    <!-- Only the Osmium OS module grants these two. Without them the app still themes Osmium apps and the wallpaper. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="android.permission.MODIFY_DAY_NIGHT_MODE"/>
+    <queries><package android:name="os.osmium.home"/></queries>
+    <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Home" android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Adds a row to stock Settings when the app is part of the system. -->
+        <activity-alias android:name=".SettingsEntry" android:targetActivity=".MainActivity" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="com.android.settings.action.EXTRA_SETTINGS"/></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.display"/>
+            <meta-data android:name="com.android.settings.title" android:resource="@string/app_name"/>
+        </activity-alias>
+        <provider android:name=".Current" android:authorities="os.osmium.themes.current" android:exported="true"/>
+    </application>
+</manifest>
