@@ -71,8 +71,12 @@ public final class Tests extends Base {
         check("the grid fills", new Check() { @Override public boolean ok() { return tile(start) != null; } });
         touch(tile(start));
         check("a photo opens", new Check() { @Override public boolean ok() { return viewer() != null && text("Share") != null && text("Delete") != null; } });
-        shotSoon("view");
         final int w = root().getWidth(), h = root().getHeight();
+        final android.graphics.Bitmap seen = shot("view");
+        check("the photo is really on the screen", new Check() { @Override public boolean ok() {
+            int lit = 0;
+            for (int i = 1; i < 20; i++) if ((seen.getPixel(w * i / 20, h / 2) & 0xFF) > 24) lit++;
+            return lit > 12; } });
         swipe(w * .85f, h * .5f, w * .15f, h * .5f);
         check("swipe goes to the next photo", new Check() { @Override public boolean ok() { return viewer().index() == start + 1; } });
         for (int i = 0; i < 3; i++) swipe(w * .85f, h * .5f, w * .15f, h * .5f);
@@ -121,5 +125,4 @@ public final class Tests extends Base {
         return false;
     }
 
-    private void shotSoon(String n) { shot(n); }
 }

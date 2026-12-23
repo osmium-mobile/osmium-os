@@ -394,6 +394,7 @@ public final class MainActivity extends Activity {
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (skin.light) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // 0x10: light navigation bar
         getWindow().getDecorView().setSystemUiVisibility(flags);
+        Skin.plainBars(getWindow());
         getWindow().setBackgroundDrawable(new ColorDrawable(skin.bg));
 
         root = new Root(this);

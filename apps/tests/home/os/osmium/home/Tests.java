@@ -43,7 +43,9 @@ public final class Tests extends Base {
         ui(new Act() { @Override public void run() { ((View) text("Paper").getParent()).performClick(); } });
         check("a theme change reaches other apps", new Check() { @Override public boolean ok() { return theme() == 1; } });
         ui(new Act() { @Override public void run() { app.onBackPressed(); } });
-        shot("paper");
+        final android.graphics.Bitmap paper = shot("paper");
+        check("one colour from top to bottom", new Check() { @Override public boolean ok() {
+            return paper.getPixel(4, paper.getHeight() - 4) == paper.getPixel(4, paper.getHeight() / 2); } });
         ui(new Act() { @Override public void run() {
             getTargetContext().getSharedPreferences("home", Context.MODE_PRIVATE).edit().putInt("theme", before).commit();
             app.recreate();

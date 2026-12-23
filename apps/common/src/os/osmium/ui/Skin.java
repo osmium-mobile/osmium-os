@@ -29,6 +29,14 @@ public final class Skin {
         new Skin("Amber",     0xFF140D02, 0xFF261B08, 0xFFFFC66B, 0xFFC7964A, 0xFF4D3916, false),
     };
 
+    /** With three buttons Android paints a pale strip behind them; ours should be the page's own colour. */
+    public static void plainBars(android.view.Window w) {
+        try {
+            android.view.Window.class.getMethod("setNavigationBarContrastEnforced", boolean.class).invoke(w, false);
+            android.view.Window.class.getMethod("setStatusBarContrastEnforced", boolean.class).invoke(w, false);
+        } catch (Exception olderPhone) { /* keeps the strip */ }
+    }
+
     public static Skin at(int i) { return ALL[Math.max(0, Math.min(ALL.length - 1, i))]; }
 
     /** The theme chosen in Osmium Home, so every Osmium app matches. Ink when Home is not installed. */

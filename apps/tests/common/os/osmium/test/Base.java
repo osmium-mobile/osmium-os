@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -131,23 +130,28 @@ public abstract class Base extends Instrumentation {
         waitForIdleSync();
     }
 
-    /** Draws the app's own window to a picture; nothing outside the app can get into it. */
-    protected void shot(final String name) {
+    /** Copies what the app's own window really shows; nothing outside the app can get into it. */
+    protected Bitmap shot(final String name) throws Exception {
         SystemClock.sleep(500);
-        ui(new Act() {
-            @Override public void run() throws Exception {
-                View v = root();
-                Bitmap b = Bitmap.createBitmap(v.getWidth() / 2, v.getHeight() / 2, Bitmap.Config.ARGB_8888);
-                Canvas c = new Canvas(b);
-                c.scale(.5f, .5f);
-                try {
-                    v.draw(c);
-                    File f = new File(getTargetContext().getExternalFilesDir(null), name + ".png");
-                    try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
-                } catch (RuntimeException hardwareBitmap) {
-                    note("no picture of " + name + ": " + hardwareBitmap.getMessage());
-                }
+        waitForIdleSync();
+        final Bitmap b = Bitmap.createBitmap(root().getWidth(), root().getHeight(), Bitmap.Config.ARGB_8888);
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        final int[] result = {-1};
+        Class<?> copy = Class.forName("android.view.PixelCopy"), heard = Class.forName("android.view.PixelCopy$OnPixelCopyFinishedListener");
+        Object l = java.lang.reflect.Proxy.newProxyInstance(heard.getClassLoader(), new Class<?>[]{heard}, new java.lang.reflect.InvocationHandler() {
+            @Override public Object invoke(Object p, java.lang.reflect.Method m, Object[] a) {
+                if (m.getName().equals("onPixelCopyFinished")) { result[0] = (Integer) a[0]; done.countDown(); }
+                return null;
             }
         });
+        copy.getMethod("request", android.view.Window.class, Bitmap.class, heard, android.os.Handler.class)
+            .invoke(null, app.getWindow(), b, l, new android.os.Handler(android.os.Looper.getMainLooper()));
+        done.await(5, java.util.concurrent.TimeUnit.SECONDS);
+        if (result[0] != 0) note("no picture of " + name + ": " + result[0]);
+        File f = new File(getTargetContext().getExternalFilesDir(null), name + ".png");
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true).compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+        return b;
     }
 }
