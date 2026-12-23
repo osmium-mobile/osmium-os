@@ -349,30 +349,6 @@ class Component extends DCLogic {
 }
 return Component; } };
 
-/* ---------- Gallery ---------- */
-SCREENS.Gallery = { html: `<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 28px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
-<div style="display: flex; justify-content: space-between; align-items: center; min-height: 52px"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 48px; line-height: 52px; letter-spacing: -1px">Gallery</h1><button aria-label="Search photos" style="width: 52px; height: 52px; border: 0; border-radius: 50%; background: #171717; color: inherit; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5"></path></svg></button></div><span style="font-size: 15px; color: #A3A3A3">December, 9 photos. Location is removed when you share.</span>
-<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{pics}}" as="p" hint-placeholder-count="9"><button aria-label="{{p.a}}" style="aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 22px; overflow: hidden; background: #171717"><svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 90 120" preserveAspectRatio="xMidYMid slice"><sc-for list="{{p.d}}" as="d" hint-placeholder-count="20"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="#F5F5F5" fill-opacity="{{d.o}}"></circle></sc-for></svg></button></sc-for></div>
-<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px; border-radius: 32px; background: #171717"><button aria-pressed="true" style="height: 48px; border: 0; border-radius: 24px; background: #F5F5F5; color: #111111; font-size: 14px; font-weight: 600">Photos</button><button style="height: 48px; border: 0; border-radius: 24px; background: transparent; color: #F5F5F5; font-size: 14px; font-weight: 600">Albums</button><button style="height: 48px; border: 0; border-radius: 24px; background: transparent; color: #F5F5F5; font-size: 14px; font-weight: 600">Locked</button></div>
-</div>`, make() {
-const ring = (x, y, cx, cy, R, w) => Math.abs(Math.hypot(x - cx, y - cy) - R) < w;
-const ART = [
-  (x, y) => Math.hypot(x - .68, y - .36) < .17 ? 1 : y > .85 + .12 * Math.sin(x * 7) ? .6 : .12,
-  (x, y) => .5 + .5 * Math.sin(Math.hypot(x - .5, y - .66) * 24),
-  (x, y) => y > .35 + Math.abs(x - .42) * 1.5 ? .9 : y > .75 + Math.abs(x - .85) * 1.3 ? .5 : .12,
-  (x, y) => .12 + .85 * Math.pow(Math.abs(Math.sin(y * 7 + Math.sin(x * 5) * 1.3)), 2),
-  (x, y) => Math.hypot(x - .5, y - .6) < .34 && Math.hypot(x - .66, y - .5) > .3 ? 1 : (x * 97 + y * 61) % 1 < .06 ? .7 : .1,
-  (x, y) => 1.33 - y < [.3, .75, .5, 1, .62, .38][Math.floor(x * 6)] ? .8 : .12,
-  (x, y) => .12 + .8 * x * (1 - y / 1.33),
-  (x, y) => ring(x, y, .36, .66, .24, .06) || ring(x, y, .66, .66, .24, .06) ? 1 : .12,
-  (x, y) => .15 + .8 * Math.pow(Math.abs(Math.sin((x + y) * 5)), 3)
-];
-const paint = (f, w, h, p) => { const o = []; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const v = Math.max(.08, Math.min(1, f((c + .5) / w, (r + .5) / w))); o.push({ x: (c + .5) * p, y: (r + .5) * p, r: p * (.12 + .36 * v), o: .25 + .75 * v }); } return o; };
-class Component extends DCLogic {
-  renderVals() { return { pics: ART.map((f, i) => ({ a: 'Photo ' + (i + 1), d: paint(f, 12, 16, 7.5) })) }; }
-}
-return Component; } };
-
 /* ---------- Gestures ---------- */
 SCREENS.Gestures = { html: `<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 28px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
 <div style="display: flex; justify-content: space-between; align-items: center; min-height: 52px"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 48px; line-height: 52px; letter-spacing: -1px">Gestures</h1></div><div style="border-radius: 28px; background: #171717; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="318" height="168" viewBox="0 0 318 168" style="display: block"><sc-for list="{{demo}}" as="q" hint-placeholder-count="40"><circle cx="{{q.x}}" cy="{{q.y}}" r="{{q.r}}" fill="{{q.c}}"></circle></sc-for></svg><span style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">{{selName}}</span><span style="color: #A3A3A3">{{selAct}}</span></span></div>
@@ -532,89 +508,6 @@ class Component extends DCLogic {
       hint: this.state.open ? 'Tap to hide' : 'Tap to see apps',
       toggle: () => this.setState({ open: !this.state.open }),
       dots: Array.from({ length: 234 }, (_, i) => ({ c: on.has(i) ? '#F5F5F5' : '#1F1F1F' }))
-    };
-  }
-}
-return Component; } };
-
-/* ---------- Main ---------- */
-SCREENS.Main = { html: `<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 24px; display: flex; flex-direction: column; justify-content: space-between; font-family: Geist, system-ui, sans-serif; background: {{t.bg}}; color: {{t.fg}}">
-  <div style="display: flex; flex-direction: column; gap: 2px">
-    <h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 112px; line-height: 104px; letter-spacing: -4px">12:36</h1>
-    <div style="display: flex; justify-content: space-between; font-size: 15px; color: {{t.mute}}"><span>Tuesday 22 December</span><span>24° Clear</span></div>
-  </div>
-
-  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
-    <div style="height: 169px; box-sizing: border-box; padding: 16px; border-radius: 28px; background: {{t.card}}; display: flex; flex-direction: column; justify-content: space-between">
-      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: {{t.mute}}">Battery</span><span style="font-family: Doto, monospace; font-weight: 900; font-size: 26px; line-height: 26px">78%</span></div>
-      <div role="img" aria-label="Battery at 78 percent" style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px">
-        <sc-for list="{{dots}}" as="d" hint-placeholder-count="50"><span style="aspect-ratio: 1 / 1; border-radius: 50%; background: {{d.color}}"></span></sc-for>
-      </div>
-    </div>
-    <div style="height: 169px; box-sizing: border-box; padding: 16px; border-radius: 28px; background: {{t.fg}}; color: {{t.bg}}; display: flex; flex-direction: column; justify-content: space-between">
-      <span style="font-size: 14px">Trackers blocked</span>
-      <div>
-        <div style="font-family: Doto, monospace; font-weight: 900; font-size: 68px; line-height: 64px; letter-spacing: -2px">214</div>
-        <div style="font-size: 13px">today, across 9 apps</div>
-      </div>
-    </div>
-  </div>
-
-  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px; border-radius: 28px; background: {{t.card}}">
-    <sc-for list="{{sensors}}" as="s" hint-placeholder-count="3">
-      <button onClick="{{s.flip}}" aria-pressed="{{s.on}}" style="height: 64px; border: 0; border-radius: 20px; background: {{s.bg}}; color: {{s.fg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 15px; font-weight: 600">{{s.name}}</span><span style="font-size: 13px">{{s.label}}</span></button>
-    </sc-for>
-  </div>
-
-  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px">
-    <sc-for list="{{apps}}" as="a" hint-placeholder-count="8">
-      <button style="border: 0; padding: 0; background: transparent; color: {{t.fg}}; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px">
-        <span style="width: 58px; height: 58px; border-radius: 50%; background: {{t.card}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{a.d}}"></path></svg></span>
-        <span>{{a.name}}</span>
-      </button>
-    </sc-for>
-  </div>
-
-  <div style="display: flex; flex-direction: column; gap: 6px">
-    <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: {{t.mute}}">Theme</span><span style="font-weight: 600">{{t.name}}</span></div>
-    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
-      <sc-for list="{{swatches}}" as="w" hint-placeholder-count="6">
-        <button onClick="{{w.pick}}" aria-label="{{w.name}}" aria-pressed="{{w.on}}" style="height: 48px; padding: 0; border-radius: 16px; border: 2px solid {{w.ring}}; background: {{w.bg}}; display: flex; align-items: center; justify-content: center"><span style="width: 16px; height: 16px; border-radius: 50%; background: {{w.fg}}"></span></button>
-      </sc-for>
-    </div>
-  </div>
-</div>`, make() {
-const THEMES = [
-  { name: 'Ink', bg: '#000000', card: '#171717', fg: '#F5F5F5', mute: '#A3A3A3', dim: '#3D3D3D' },
-  { name: 'Paper', bg: '#E8E8E6', card: '#FFFFFF', fg: '#111111', mute: '#575757', dim: '#D0D0CE' },
-  { name: 'Graphite', bg: '#2A2C2E', card: '#393C3F', fg: '#F1F2F3', mute: '#BDC1C5', dim: '#5B6064' },
-  { name: 'Blueprint', bg: '#0B1B3A', card: '#14294F', fg: '#E6EEFF', mute: '#A3B6DC', dim: '#36507F' },
-  { name: 'Phosphor', bg: '#07120B', card: '#102216', fg: '#B8F5C8', mute: '#7DB58D', dim: '#28492F' },
-  { name: 'Amber', bg: '#140D02', card: '#261B08', fg: '#FFC66B', mute: '#C7964A', dim: '#4D3916' }
-];
-const APPS = [
-  ['Phone', 'M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z'],
-  ['Messages', 'M4 5h16v11H10l-5 4v-4H4z'],
-  ['Browser', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18'],
-  ['Camera', 'M3 8h4l2-3h6l2 3h4v11H3zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7'],
-  ['Photos', 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4'],
-  ['Music', 'M9 18V5l11-2v13M6.500 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M17.500 13.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5'],
-  ['Files', 'M3 6h6l2 2h10v11H3z'],
-  ['Settings', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4M9 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4']
-];
-class Component extends DCLogic {
-  state = { theme: 0, Mic: false, Camera: false, Location: true };
-  renderVals() {
-    const t = THEMES[this.state.theme];
-    return {
-      t,
-      dots: Array.from({ length: 50 }, (_, i) => ({ color: i < 39 ? t.fg : t.dim })),
-      apps: APPS.map(([name, d]) => ({ name, d })),
-      sensors: ['Mic', 'Camera', 'Location'].map((name) => {
-        const on = this.state[name];
-        return { name, on, label: on ? 'Allowed' : 'Blocked', bg: on ? t.fg : 'transparent', fg: on ? t.bg : t.fg, flip: () => this.setState({ [name]: !on }) };
-      }),
-      swatches: THEMES.map((x, i) => ({ name: x.name, bg: x.bg, fg: x.fg, on: i === this.state.theme, ring: i === this.state.theme ? t.fg : t.dim, pick: () => this.setState({ theme: i }) }))
     };
   }
 }
@@ -1244,24 +1137,114 @@ class Component extends DCLogic {
 }
 return Component; } };
 
-/* ---------- Pin ---------- */
-SCREENS.Pin = { html: `<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 110px 40px 60px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
-<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 52px; line-height: 54px">Lockdown</h1><span style="font-size: 16px; color: #A3A3A3">Fingerprint is off. Enter your PIN</span></div>
-<div style="display: flex; gap: 18px"><sc-for list="{{d}}" as="k"><span style="width: 16px; height: 16px; border-radius: 50%; background: {{k.c}}"></span></sc-for></div>
-<div style="display: grid; grid-template-columns: repeat(3, 84px); gap: 14px 22px"><sc-for list="{{n}}" as="k"><button onClick="{{k.p}}" aria-label="{{k.a}}" style="height: 84px; border: 0; border-radius: 50%; background: {{k.b}}; color: #F5F5F5; font-size: 28px">{{k.t}}</button></sc-for></div>
+/* ---------- Gallery ---------- */
+SCREENS.Gallery = { html: `<div style="position: relative; width: 390px; height: 867px; box-sizing: border-box; padding: 44px 14px 30px; display: flex; flex-direction: column; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 44px; line-height: 50px">{{title}}</h1>
+<div style="flex: 1; min-height: 0; padding-top: 6px; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{grid}}"><div><sc-for list="{{months}}" as="g"><div><div style="padding: 16px 4px 10px; font-size: 15px; font-weight: 600">{{g.m}}</div><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px"><sc-for list="{{g.p}}" as="p"><button onClick="{{p.open}}" aria-label="{{p.a}}" style="position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #171717; transform: scale({{p.z}})"><svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 90 120" preserveAspectRatio="xMidYMid slice" style="display: block"><sc-for list="{{p.d}}" as="d"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.f}}" fill-opacity="{{d.o}}"></circle></sc-for></svg><span style="position: absolute; left: 5px; top: 5px; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid #fffffe; border-radius: 50%; background: {{p.dot}}; opacity: {{p.sel}}"></span></button></sc-for></div></div></sc-for></div></sc-if>
+<sc-if value="{{alb}}"><div style="padding-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px"><sc-for list="{{albums}}" as="a"><button onClick="{{a.p}}" style="padding: 0; border: 0; background: transparent; color: #F5F5F5; text-align: left"><span style="display: block; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: #171717"><svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 90 120" preserveAspectRatio="xMidYMid slice" style="display: block"><sc-for list="{{a.d}}" as="d"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.f}}" fill-opacity="{{d.o}}"></circle></sc-for></svg></span><span style="display: block; margin-top: 10px; font-size: 15px; font-weight: 600">{{a.n}}</span><span style="font-size: 13px; color: #A3A3A3">{{a.c}}</span></button></sc-for></div></sc-if>
+<sc-if value="{{none}}"><div style="height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 16px; color: #A3A3A3">The bin is empty.<br><br>Deleted photos stay here for 30 days.</div></sc-if>
+</div>
+<div style="display: flex; gap: 6px; padding-top: 10px"><sc-for list="{{bar}}" as="b"><button onClick="{{b.p}}" style="flex: 1; border: 0; border-radius: 25px; height: 50px; font-size: 15px; font-weight: 600; background: {{b.bg}}; color: {{b.fg}}">{{b.n}}</button></sc-for></div>
+<sc-if value="{{view}}"><div style="position: absolute; inset: 0; background: #000001; color: #fffffe; display: flex; flex-direction: column; justify-content: space-between; padding: 46px 14px 34px"><span style="padding-left: 6px; font-size: 15px">{{when}}</span><div style="height: 482px; border-radius: 4px; overflow: hidden"><svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 90 120" preserveAspectRatio="xMidYMid slice" style="display: block"><sc-for list="{{big}}" as="d"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.f}}" fill-opacity="{{d.o}}"></circle></sc-for></svg></div><div style="display: flex; gap: 6px"><sc-for list="{{acts}}" as="b"><button onClick="{{b.p}}" style="flex: 1; border: 0; border-radius: 25px; height: 50px; font-size: 15px; font-weight: 600; background: #1f1f1e; color: #fffffe">{{b.n}}</button></sc-for></div></div></sc-if>
 </div>`, make() {
+const ring = (x, y, cx, cy, R, w) => Math.abs(Math.hypot(x - cx, y - cy) - R) < w;
+const ART = [
+  (x, y) => Math.hypot(x - .68, y - .36) < .17 ? 1 : y > .85 + .12 * Math.sin(x * 7) ? .6 : .12,
+  (x, y) => .5 + .5 * Math.sin(Math.hypot(x - .5, y - .66) * 24),
+  (x, y) => y > .35 + Math.abs(x - .42) * 1.5 ? .9 : y > .75 + Math.abs(x - .85) * 1.3 ? .5 : .12,
+  (x, y) => .12 + .85 * Math.pow(Math.abs(Math.sin(y * 7 + Math.sin(x * 5) * 1.3)), 2),
+  (x, y) => Math.hypot(x - .5, y - .6) < .34 && Math.hypot(x - .66, y - .5) > .3 ? 1 : (x * 97 + y * 61) % 1 < .06 ? .7 : .1,
+  (x, y) => 1.33 - y < [.3, .75, .5, 1, .62, .38][Math.floor(x * 6)] ? .8 : .12,
+  (x, y) => .12 + .8 * x * (1 - y / 1.33),
+  (x, y) => ring(x, y, .36, .66, .24, .06) || ring(x, y, .66, .66, .24, .06) ? 1 : .12,
+  (x, y) => .15 + .8 * Math.pow(Math.abs(Math.sin((x + y) * 5)), 3)
+];
+const paint = (f, w, h, p) => { const o = []; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const v = Math.max(.08, Math.min(1, f((c + .5) / w, (r + .5) / w))); o.push({ x: (c + .5) * p, y: (r + .5) * p, r: p * (.12 + .36 * v), o: .25 + .75 * v }); } return o; };
+const ink = (l, f) => l.map((d) => ({ ...d, f }));
+const SMALL = ART.map((f) => ink(paint(f, 9, 12, 10), '#F5F5F5')), BIG = [];
+const N = 22, DAY = [23, 23, 22, 21, 20, 20, 18, 17, 15, 12, 9, 5, 30, 28, 27, 25, 22, 19, 16, 11, 8, 2];
 class Component extends DCLogic {
-  state = { n: 0 };
+  state = { tab: 0, album: -1, open: -1, sel: [], bin: [], pick: false };
+  back() {
+    const s = this.state;
+    if (s.open >= 0) this.setState({ open: -1 }); else if (s.pick) this.setState({ pick: false, sel: [] }); else if (s.album >= 0) this.setState({ album: -1 }); else if (s.tab) this.setState({ tab: 0 }); else return false;
+    return true;
+  }
   renderVals() {
-    const n = this.state.n;
+    const s = this.state, set = (o) => () => this.setState(o), live = [...Array(N).keys()].filter((i) => !s.bin.includes(i));
+    const AL = [['Camera', (i) => i % 3 !== 2], ['Screenshots', (i) => i % 3 === 2], ['Chat images', (i) => i % 4 === 1], ['Downloads', (i) => i % 5 === 0]].map(([n, f]) => [n, live.filter(f)]).filter((a) => a[1].length);
+    const list = s.tab === 2 ? s.bin : s.tab === 1 ? (s.album >= 0 && AL[s.album] ? AL[s.album][1] : []) : live, albums = s.tab === 1 && s.album < 0;
+    const tile = (i) => ({ a: 'Photo ' + (i + 1), d: SMALL[i % 9], z: s.sel.includes(i) ? .88 : 1, sel: s.pick ? 1 : 0, dot: s.sel.includes(i) ? '#fffffe' : '#00000066', open: () => (s.pick ? this.setState({ sel: s.sel.includes(i) ? s.sel.filter((x) => x !== i) : [...s.sel, i] }) : this.setState({ open: i })) });
+    const share = () => phone.toast('Location, phone ka naam aur chhupi jaankari hata di. Ab share hoga.'), b = (n, p, on) => ({ n, p, bg: on ? '#F5F5F5' : '#171717', fg: on ? '#111111' : '#F5F5F5' });
+    const o = s.open;
     return {
-      d: [0, 1, 2, 3].map((i) => ({ c: i < n ? '#F5F5F5' : '#3D3D3D' })),
-      n: [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((t) => ({ t, a: t === '⌫' ? 'Delete' : String(t), b: t === '' || t === '⌫' ? 'transparent' : '#171717', p: () => {
-        if (t === '') return;
-        if (t === '⌫') return this.setState({ n: Math.max(0, n - 1) });
-        this.setState({ n: n + 1 });
-        if (n + 1 >= 4) setTimeout(() => { this.state.n = 0; phone.go('Main'); }, 180);
-      } }))
+      title: s.pick ? s.sel.length + ' selected' : s.tab === 2 ? 'Bin' : s.tab === 0 ? 'Gallery' : s.album >= 0 && AL[s.album] ? AL[s.album][0] : 'Albums',
+      grid: !albums && list.length > 0, alb: albums, none: s.tab === 2 && !list.length,
+      months: [['December', 0, 12], ['November', 12, N]].map(([m, a, z]) => ({ m, p: list.filter((i) => i >= a && i < z).map(tile) })).filter((g) => g.p.length),
+      albums: AL.map(([n, l], k) => ({ n, c: l.length, d: SMALL[l[0] % 9], p: set({ album: k }) })),
+      bar: s.pick ? [b('Share', () => { if (s.sel.length) share(); }), b('Delete', () => this.setState({ bin: [...s.bin, ...s.sel], sel: [], pick: false })), b('Cancel', set({ pick: false, sel: [] }))]
+        : [b('Photos', set({ tab: 0, album: -1 }), s.tab === 0), b('Albums', set({ tab: 1, album: -1 }), s.tab === 1), b('Bin', set({ tab: 2, album: -1 }), s.tab === 2), ...(s.tab === 0 ? [b('Select', set({ pick: true }))] : [])],
+      view: o >= 0, when: o >= 0 ? DAY[o] + (o < 12 ? ' December' : ' November') + ' 2026, 5:4' + o % 10 + ' pm' : '', big: o >= 0 ? (BIG[o % 9] ||= ink(paint(ART[o % 9], 24, 32, 3.75), '#fffffe')) : [],
+      acts: s.tab === 2 ? [{ n: 'Restore', p: () => this.setState({ bin: s.bin.filter((x) => x !== o), open: -1 }) }]
+        : [{ n: 'Share', p: share }, { n: 'Details', p: () => phone.toast('Is photo mein jagah save hai. Share karte waqt hat jayegi.') }, { n: 'Delete', p: () => this.setState({ bin: [...s.bin, o], open: -1 }) }]
+    };
+  }
+}
+return Component; } };
+
+/* ---------- Main ---------- */
+SCREENS.Main = { html: `<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 44px 20px 30px; display: flex; flex-direction: column; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<sc-if value="{{home}}"><div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between">
+<div><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 104px; line-height: 112px; letter-spacing: -3px">12:36</h1><div style="display: flex; justify-content: space-between; font-size: 15px; color: #A3A3A3"><span>Wednesday 23 December</span><span>Alarm Thu 7:00 am</span></div></div>
+<div style="display: flex; gap: 12px"><div style="flex: 1; height: 168px; box-sizing: border-box; padding: 14px 16px 16px; border-radius: 28px; background: #171717; display: flex; flex-direction: column; justify-content: space-between"><div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; color: #A3A3A3">Battery</span><span style="font-family: Doto, monospace; font-weight: 900; font-size: 26px">56%</span></div><svg aria-hidden="true" width="133" height="100" viewBox="0 0 133 100"><sc-for list="{{bat}}" as="d"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.c}}"></circle></sc-for></svg></div><div style="flex: 1; height: 168px; box-sizing: border-box; padding: 14px 16px 16px; border-radius: 28px; background: #171717; display: flex; flex-direction: column; justify-content: space-between"><div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; color: #A3A3A3">Year</span><span style="font-family: Doto, monospace; font-weight: 900; font-size: 26px">97%</span></div><svg aria-hidden="true" width="133" height="100" viewBox="0 0 133 100"><sc-for list="{{year}}" as="d"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.c}}"></circle></sc-for></svg></div></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px"><sc-for list="{{fav}}" as="k"><button style="padding: 0; border: 0; background: transparent; color: #F5F5F5; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px"><span style="width: 56px; height: 56px; border-radius: 50%; background: #171717; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{k.d}}"></path></svg></span>{{k.n}}</button></sc-for></div>
+<div style="display: flex; gap: 8px"><button onClick="{{find}}" style="flex: 1; height: 52px; padding: 0 18px; border: 0; border-radius: 26px; background: #171717; color: #F5F5F5; font-size: 15px; font-weight: 600">Search apps</button><button onClick="{{edit}}" style="height: 52px; padding: 0 18px; border: 0; border-radius: 26px; background: #171717; color: #F5F5F5; font-size: 15px; font-weight: 600">Customise</button></div>
+</div></sc-if>
+<sc-if value="{{custom}}"><div style="flex: 1; display: flex; flex-direction: column">
+<h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 44px; line-height: 50px">Customise</h1>
+<span style="margin-top: 24px; font-size: 14px; color: #A3A3A3">Theme</span>
+<div style="margin-top: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{sw}}" as="s"><button aria-pressed="{{s.on}}" onClick="{{s.p}}" style="height: 104px; padding: 12px 14px; border: {{s.w}}px solid {{s.b}}; border-radius: 20px; background: {{s.bg}}; color: {{s.fg}}; display: flex; flex-direction: column; justify-content: flex-end; text-align: left"><span style="font-family: Doto, monospace; font-weight: 900; font-size: 36px; line-height: 38px">12</span><span style="font-size: 14px; font-weight: 600">{{s.n}}</span></button></sc-for></div>
+<span style="margin-top: 24px; font-size: 14px; color: #A3A3A3">Icon shape</span>
+<div style="margin-top: 8px; display: flex; gap: 8px"><sc-for list="{{shapes}}" as="s"><button aria-pressed="{{s.on}}" onClick="{{s.p}}" style="flex: 1; height: 48px; border: 0; border-radius: 26px; background: {{s.bg}}; color: {{s.fg}}; font-size: 15px; font-weight: 600">{{s.n}}</button></sc-for></div>
+<button onClick="{{done}}" style="margin-top: auto; height: 52px; padding: 0 18px; border: 0; border-radius: 26px; background: #F5F5F5; color: #111111; font-size: 15px; font-weight: 600">Done</button>
+</div></sc-if>
+</div>`, make() {
+const SM = {
+  Phone: 'M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z',
+  Messages: 'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+  Contacts: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 20c.5-4 3.500-6 8-6s7.500 2 8 6',
+  Settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4M9 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
+  Clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3.500 2',
+  Calculator: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.500 7.500h7M8.500 12v.01M12 12v.01M15.500 12v.01M8.500 16.500v.01M12 16.500v.01M15.500 16.500v.01',
+  Calendar: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4',
+  Files: 'M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  Gallery: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM4 16l4.500-4.500 4 4 2.500-2.500 5 5M15.500 8.500v.01',
+  Camera: 'M5 8h2.500L9 5.500h6L16.500 8H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 10a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7',
+  Music: 'M9 18V6l11-2v12M6.500 15.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M17.500 13.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5',
+  Recorder: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21',
+  Browser: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c4 5 4 13 0 18M12 3c-4 5-4 13 0 18',
+  Privacy: 'M12 3l8 3v6c0 5-3.500 8-8 9c-4.500-1-8-4-8-9V6zM9 12l2 2 4-4',
+  Themes: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M12 8h7.500M12 12h9M12 16h7.500',
+  Store: 'M5 8h14l1 11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 8V7a3 3 0 0 1 6 0v1',
+  Maps: 'M12 21c-4-5-7-8-7-11.500a7 7 0 0 1 14 0C19 13 16 16 12 21zM12 7.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
+  Notes: 'M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 11h6M9 15h6',
+  Weather: 'M8 18a4 4 0 0 1 0-8a5 5 0 0 1 9.700 1A3.500 3.500 0 0 1 17 18z',
+  Mail: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.500 7.500L12 13l8.500-5.500'
+};
+const grid = (on, n, cols, p) => Array.from({ length: n }, (_, i) => ({ x: (i % cols + .5) * p, y: 100 - (Math.ceil(n / cols) - Math.floor(i / cols) - .5) * p, r: p * .36, c: i < on ? '#F5F5F5' : '#3D3D3D' }));
+const BAT = grid(28, 50, 10, 13.3), YEAR = grid(357, 365, 23, 5.78);
+class Component extends DCLogic {
+  state = { theme: 0, custom: false, shape: 0 };
+  back() { if (!this.state.custom) return false; this.setState({ custom: false }); return true; }
+  renderVals() {
+    const s = this.state, pick = (names, now, set) => names.map((n, i) => ({ n, on: i === now, bg: i === now ? '#F5F5F5' : '#171717', fg: i === now ? '#111111' : '#F5F5F5', p: () => set(i) }));
+    return {
+      home: !s.custom, custom: s.custom, bat: BAT, year: YEAR,
+      fav: ['Phone', 'Messages', 'Browser', 'Camera', 'Gallery', 'Privacy', 'Calendar', 'Settings'].map((n) => ({ n, d: SM[n] })),
+      find: () => phone.go('Drawer'), edit: () => this.setState({ custom: true }), done: () => this.back(),
+      sw: ['Ink', 'Paper', 'Graphite', 'Blueprint', 'Phosphor', 'Amber'].map((n, i) => { const t = phone.themes[i], on = i === s.theme; return { n, on, bg: t[0].toLowerCase() + 'ff', fg: t[2].toLowerCase() + 'ff', w: on ? 3 : 1, b: on ? '#F5F5F5' : '#3D3D3D', p: () => this.setState({ theme: i }) }; }),
+      shapes: pick(['Circle', 'Soft', 'Square'], s.shape, (i) => { this.setState({ shape: i }); phone.toast('Asli phone par sab icons ka aakaar badal jayega.'); })
     };
   }
 }
@@ -1314,6 +1297,29 @@ class Component extends DCLogic {
       groups: DATA.map(([t, , a, b], i) => { const n = a.length + b.length; return { t, s: n ? a.length + ' of your apps, ' + b.length + ' system' : 'None', e: String(n), c: cc(n), p: () => { if (n) this.setState({ open: i }); } }; }),
       title: g ? g[0] : '', why: g ? g[1] : '',
       lists: g ? [['Your apps', g[2]], ['System apps', g[3]]].filter((x) => x[1].length).map(([h, a]) => ({ h, a: a.map(app) })) : []
+    };
+  }
+}
+return Component; } };
+
+/* ---------- Pin ---------- */
+SCREENS.Pin = { html: `<div style="width: 390px; height: 867px; box-sizing: border-box; padding: 110px 40px 60px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; font-family: Geist, system-ui, sans-serif; background: #000000; color: #F5F5F5">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center"><h1 style="margin: 0; font-family: Doto, monospace; font-weight: 900; font-size: 52px; line-height: 54px">Lockdown</h1><span style="font-size: 16px; color: #A3A3A3">Fingerprint is off. Enter your PIN</span></div>
+<div style="display: flex; gap: 18px"><sc-for list="{{d}}" as="k"><span style="width: 16px; height: 16px; border-radius: 50%; background: {{k.c}}"></span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(3, 84px); gap: 14px 22px"><sc-for list="{{n}}" as="k"><button onClick="{{k.p}}" aria-label="{{k.a}}" style="height: 84px; border: 0; border-radius: 50%; background: {{k.b}}; color: #F5F5F5; font-size: 28px">{{k.t}}</button></sc-for></div>
+</div>`, make() {
+class Component extends DCLogic {
+  state = { n: 0 };
+  renderVals() {
+    const n = this.state.n;
+    return {
+      d: [0, 1, 2, 3].map((i) => ({ c: i < n ? '#F5F5F5' : '#3D3D3D' })),
+      n: [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((t) => ({ t, a: t === '⌫' ? 'Delete' : String(t), b: t === '' || t === '⌫' ? 'transparent' : '#171717', p: () => {
+        if (t === '') return;
+        if (t === '⌫') return this.setState({ n: Math.max(0, n - 1) });
+        this.setState({ n: n + 1 });
+        if (n + 1 >= 4) setTimeout(() => { this.state.n = 0; phone.go('Main'); }, 180);
+      } }))
     };
   }
 }

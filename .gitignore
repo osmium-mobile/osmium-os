@@ -18,3 +18,4 @@ sheet.png
 *.tgz
 *_log.txt
 __pycache__/
+build-*/

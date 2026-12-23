@@ -1,0 +1,892 @@
+package os.osmium.home;
+
+import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
+import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.UserHandle;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.text.format.DateFormat;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import os.osmium.ui.DotGrid;
+import os.osmium.ui.Skin;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class MainActivity extends Activity {
+    private static final int HOME = 0, DRAWER = 1, CUSTOMISE = 2;
+    private static final int MAX_FAVOURITES = 8;
+
+    static final class App {
+        ComponentName cn;
+        String label;
+        Drawable raw;
+        Bitmap icon;
+    }
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private SharedPreferences prefs;
+    private LauncherApps launcherApps;
+    private Typeface dot, text, bold;
+    private Skin skin;
+
+    private List<App> apps = new ArrayList<App>();
+    private final List<App> shown = new ArrayList<App>();
+    private int styleRun = 0;
+    private int screen = HOME;
+    private int insetTop, insetBottom;
+    private int battery = -1;
+    private boolean charging;
+
+    private Root root;
+    private View home, drawer, customise;
+    private LinearLayout favourites;
+    private TextView clock, date, alarm, batteryText, yearText, empty;
+    private DotGrid batteryDots, yearDots;
+    private EditText search;
+    private GridView grid;
+    private AppAdapter adapter;
+
+    // ---------------------------------------------------------------- lifecycle
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("home", MODE_PRIVATE);
+        installCrashRecorder();
+        launcherApps = (LauncherApps) getSystemService(LAUNCHER_APPS_SERVICE);
+        dot = Typeface.createFromAsset(getAssets(), "doto.ttf");
+        text = Typeface.createFromAsset(getAssets(), "geist-regular.ttf");
+        bold = Typeface.createFromAsset(getAssets(), "geist-semibold.ttf");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        build();
+        launcherApps.registerCallback(packages, ui);
+        loadApps();
+        showLastCrash();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_TIME_CHANGED);
+        f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        f.addAction(Intent.ACTION_BATTERY_CHANGED);
+        registerReceiver(ticks, f);
+        refresh();
+    }
+
+    @Override protected void onStop() {
+        unregisterReceiver(ticks);
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        launcherApps.unregisterCallback(packages);
+        worker.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        show(HOME, false);
+    }
+
+    @Override public void onBackPressed() {
+        if (screen != HOME) show(HOME, false);
+    }
+
+    private final BroadcastReceiver ticks = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) {
+                int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0);
+                int scale = Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+                battery = level * 100 / scale;
+                charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            }
+            refresh();
+        }
+    };
+
+    private final LauncherApps.Callback packages = new LauncherApps.Callback() {
+        @Override public void onPackageRemoved(String p, UserHandle u) { loadApps(); }
+        @Override public void onPackageAdded(String p, UserHandle u) { loadApps(); }
+        @Override public void onPackageChanged(String p, UserHandle u) { loadApps(); }
+        @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { loadApps(); }
+        @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { loadApps(); }
+    };
+
+    // ---------------------------------------------------------------- crash report
+
+    private void installCrashRecorder() {
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                StringWriter w = new StringWriter();
+                e.printStackTrace(new PrintWriter(w));
+                prefs.edit().putString("crash", w.toString()).commit();
+                if (old != null) old.uncaughtException(t, e);
+            }
+        });
+    }
+
+    private void showLastCrash() {
+        final String crash = prefs.getString("crash", null);
+        if (crash == null) return;
+        prefs.edit().remove("crash").apply();
+        new AlertDialog.Builder(this)
+            .setTitle("Osmium Home crashed last time")
+            .setMessage(crash)
+            .setPositiveButton("Copy report", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    ClipboardManager cb = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cb.setPrimaryClip(ClipData.newPlainText("Osmium Home crash", crash));
+                }
+            })
+            .setNegativeButton("Close", null)
+            .show();
+    }
+
+    // ---------------------------------------------------------------- apps
+
+    private void loadApps() {
+        final Skin s = skin;
+        final int run = ++styleRun, shape = shape(), size = dp(56);
+        final boolean themed = themedIcons();
+        worker.execute(new Runnable() {
+            @Override public void run() {
+                final List<App> found = new ArrayList<App>();
+                try {
+                    for (LauncherActivityInfo info : launcherApps.getActivityList(null, Process.myUserHandle())) {
+                        if (info.getComponentName().getPackageName().equals(getPackageName())) continue;
+                        App a = new App();
+                        a.cn = info.getComponentName();
+                        a.label = String.valueOf(info.getLabel());
+                        a.raw = info.getIcon(0);
+                        a.icon = icon(a, size, shape, themed, s);
+                        found.add(a);
+                    }
+                } catch (RuntimeException e) {
+                    Log.e("OsmiumHome", "Could not list apps", e);
+                }
+                final Collator order = Collator.getInstance();
+                Collections.sort(found, new Comparator<App>() {
+                    @Override public int compare(App a, App b) { return order.compare(a.label, b.label); }
+                });
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        if (isDestroyed()) return;
+                        apps = found;
+                        if (run != styleRun) restyleIcons();
+                        chooseFirstFavourites();
+                        fillFavourites();
+                        filter();
+                    }
+                });
+            }
+        });
+    }
+
+    private void restyleIcons() {
+        final Skin s = skin;
+        final int run = ++styleRun, shape = shape(), size = dp(56);
+        final boolean themed = themedIcons();
+        final List<App> list = apps;
+        worker.execute(new Runnable() {
+            @Override public void run() {
+                final Bitmap[] fresh = new Bitmap[list.size()];
+                for (int i = 0; i < fresh.length; i++) fresh[i] = icon(list.get(i), size, shape, themed, s);
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        if (isDestroyed() || run != styleRun) return;
+                        for (int i = 0; i < fresh.length; i++) list.get(i).icon = fresh[i];
+                        fillFavourites();
+                        adapter.notifyDataSetChanged();
+                    }
+                });
+            }
+        });
+    }
+
+    /** One broken icon must never take the home screen down. */
+    private static Bitmap icon(App a, int size, int shape, boolean themed, Skin s) {
+        try {
+            return Icons.render(a.raw, size, shape, themed, s);
+        } catch (RuntimeException e) {
+            Log.w("OsmiumHome", "Icon failed: " + a.cn, e);
+            return null;
+        }
+    }
+
+    private void open(App a) {
+        try {
+            launcherApps.startMainActivity(a.cn, Process.myUserHandle(), null, null);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Could not open " + a.label, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private App find(String flat) {
+        for (App a : apps) if (a.cn.flattenToString().equals(flat)) return a;
+        return null;
+    }
+
+    private List<String> favouriteIds() {
+        String saved = prefs.getString("favourites", "");
+        return saved.isEmpty() ? new ArrayList<String>() : new ArrayList<String>(Arrays.asList(saved.split("\n")));
+    }
+
+    private void saveFavourites(List<String> ids) {
+        prefs.edit().putString("favourites", TextUtils.join("\n", ids)).apply();
+        fillFavourites();
+    }
+
+    private void chooseFirstFavourites() {
+        if (prefs.contains("favourites") || apps.isEmpty()) return;
+        Intent[] wanted = {
+            new Intent(Intent.ACTION_DIAL),
+            new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
+            new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
+            new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+            new Intent(Intent.ACTION_MAIN).setPackage("os.osmium.gallery"),
+            new Intent(Intent.ACTION_MAIN).setPackage("os.osmium.privacy"),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
+            new Intent(Settings.ACTION_SETTINGS),
+        };
+        List<String> ids = new ArrayList<String>();
+        for (Intent i : wanted) {
+            ResolveInfo r = getPackageManager().resolveActivity(i, 0);
+            if (ids.size() >= MAX_FAVOURITES) break;
+            if (r == null || r.activityInfo == null) continue;
+            for (App a : apps) {
+                String id = a.cn.flattenToString();
+                if (a.cn.getPackageName().equals(r.activityInfo.packageName) && !ids.contains(id)) {
+                    ids.add(id);
+                    break;
+                }
+            }
+        }
+        for (App a : apps) {
+            if (ids.size() >= MAX_FAVOURITES) break;
+            String id = a.cn.flattenToString();
+            if (!ids.contains(id)) ids.add(id);
+        }
+        prefs.edit().putString("favourites", TextUtils.join("\n", ids)).apply();
+    }
+
+    private void appMenu(final App a) {
+        final String id = a.cn.flattenToString();
+        final boolean pinned = favouriteIds().contains(id);
+        String[] options = {pinned ? "Remove from home" : "Add to home", "App info", "Uninstall"};
+        new AlertDialog.Builder(this).setTitle(a.label).setItems(options, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int which) {
+                try {
+                    if (which == 0) {
+                        List<String> ids = favouriteIds();
+                        if (pinned) {
+                            ids.remove(id);
+                        } else {
+                            // Forget apps that are no longer installed before counting the free places.
+                            for (int i = ids.size() - 1; i >= 0; i--) if (find(ids.get(i)) == null) ids.remove(i);
+                            if (ids.size() >= MAX_FAVOURITES) {
+                                Toast.makeText(MainActivity.this, "Home is full. Remove an app first.", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            ids.add(id);
+                        }
+                        saveFavourites(ids);
+                    } else if (which == 1) {
+                        launcherApps.startAppDetailsActivity(a.cn, Process.myUserHandle(), null, null);
+                    } else {
+                        startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.cn.getPackageName())));
+                    }
+                } catch (RuntimeException e) {
+                    Toast.makeText(MainActivity.this, "Your phone did not allow that", Toast.LENGTH_SHORT).show();
+                }
+            }
+        }).show();
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    private int shape() { return Math.max(0, Math.min(Icons.SHAPES.length - 1, prefs.getInt("shape", 0))); }
+    private boolean themedIcons() { return prefs.getBoolean("themed", true); }
+
+    private void changed() {
+        int keep = screen;
+        int scroll = customise instanceof ScrollView ? customise.getScrollY() : 0;
+        build();
+        show(keep, false);
+        final int y = scroll;
+        customise.post(new Runnable() { @Override public void run() { customise.scrollTo(0, y); } });
+        restyleIcons();
+    }
+
+    // ---------------------------------------------------------------- building the screens
+
+    private void build() {
+        skin = Skin.at(prefs.getInt("theme", 0));
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (skin.light) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // 0x10: light navigation bar
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+        getWindow().setBackgroundDrawable(new ColorDrawable(skin.bg));
+
+        root = new Root(this);
+        root.setBackgroundColor(skin.bg);
+        home = buildHome();
+        drawer = buildDrawer();
+        customise = buildCustomise();
+        root.addView(home, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(customise, new FrameLayout.LayoutParams(-1, -1));
+        drawer.setVisibility(View.GONE);
+        customise.setVisibility(View.GONE);
+        screen = HOME;
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                insetTop = in.getSystemWindowInsetTop();
+                insetBottom = in.getSystemWindowInsetBottom();
+                pad();
+                return in;
+            }
+        });
+        setContentView(root);
+        pad();
+        root.requestApplyInsets();
+        fillFavourites();
+        filter();
+        refresh();
+    }
+
+    private void pad() {
+        int side = dp(20);
+        home.setPadding(side, insetTop + dp(16), side, insetBottom + dp(16));
+        drawer.setPadding(side, insetTop + dp(16), side, insetBottom);
+        customise.setPadding(side, insetTop + dp(16), side, insetBottom + dp(16));
+    }
+
+    private View buildHome() {
+        LinearLayout v = column();
+        clock = label("", dot, 104, skin.fg);
+        clock.setLetterSpacing(-0.03f);
+        clock.setMaxLines(1);
+        v.addView(clock);
+
+        LinearLayout line = row();
+        date = label("", text, 15, skin.mute);
+        alarm = label("", text, 15, skin.mute);
+        alarm.setGravity(Gravity.END);
+        line.addView(date, new LinearLayout.LayoutParams(0, -2, 1));
+        line.addView(alarm, new LinearLayout.LayoutParams(-2, -2));
+        v.addView(line, top(4));
+
+        boolean showBattery = prefs.getBoolean("battery", true), showYear = prefs.getBoolean("year", true);
+        batteryText = yearText = null;
+        batteryDots = yearDots = null;
+        v.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        if (showBattery || showYear) {
+            LinearLayout cards = row();
+            if (showBattery) {
+                batteryText = label("", dot, 26, skin.fg);
+                batteryDots = new DotGrid(this, skin.fg, skin.dim);
+                cards.addView(card("Battery", batteryText, batteryDots), new LinearLayout.LayoutParams(0, dp(168), 1));
+            }
+            if (showYear) {
+                yearText = label("", dot, 26, skin.fg);
+                yearDots = new DotGrid(this, skin.fg, skin.dim);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(168), 1);
+                if (showBattery) lp.leftMargin = dp(12);
+                cards.addView(card("Year", yearText, yearDots), lp);
+            }
+            v.addView(cards, new LinearLayout.LayoutParams(-1, -2));
+            v.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        }
+
+        favourites = column();
+        v.addView(favourites, new LinearLayout.LayoutParams(-1, -2));
+        v.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+
+        LinearLayout bottom = row();
+        TextView find = pill("Search apps", false);
+        find.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) { show(DRAWER, true); }
+        });
+        TextView edit = pill("Customise", false);
+        edit.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) { show(CUSTOMISE, false); }
+        });
+        bottom.addView(find, new LinearLayout.LayoutParams(0, dp(52), 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(52));
+        lp.leftMargin = dp(8);
+        bottom.addView(edit, lp);
+        v.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
+        v.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View x) { show(CUSTOMISE, false); return true; }
+        });
+        return v;
+    }
+
+    private View card(String title, TextView value, DotGrid dots) {
+        LinearLayout c = column();
+        c.setPadding(dp(16), dp(14), dp(16), dp(16));
+        c.setBackground(round(skin.card, 28));
+        LinearLayout head = row();
+        head.addView(label(title, text, 14, skin.mute), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(value);
+        c.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
+        lp.topMargin = dp(10);
+        c.addView(dots, lp);
+        return c;
+    }
+
+    private void fillFavourites() {
+        if (favourites == null) return;
+        favourites.removeAllViews();
+        List<App> pinned = new ArrayList<App>();
+        for (String id : favouriteIds()) {
+            App a = find(id);
+            if (a != null && pinned.size() < MAX_FAVOURITES) pinned.add(a);
+        }
+        LinearLayout line = null;
+        int cells = pinned.isEmpty() ? 0 : (pinned.size() + 3) / 4 * 4;
+        for (int i = 0; i < cells; i++) {
+            if (i % 4 == 0) {
+                line = row();
+                favourites.addView(line, i == 0 ? new LinearLayout.LayoutParams(-1, -2) : top(14));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i >= pinned.size()) {
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1)); // a plain View would otherwise fill the screen
+                continue;
+            }
+            final App a = pinned.get(i);
+            View cell = cell();
+            bind(cell, a);
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) { open(a); }
+            });
+            cell.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View x) { appMenu(a); return true; }
+            });
+            line.addView(cell, lp);
+        }
+    }
+
+    private View cell() {
+        LinearLayout c = column();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.addView(new ImageView(this), new LinearLayout.LayoutParams(dp(56), dp(56)));
+        TextView t = label("", text, 13, skin.fg);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(dp(2), 0, dp(2), 0);
+        c.addView(t, top(6));
+        return c;
+    }
+
+    private void bind(View cell, App a) {
+        LinearLayout c = (LinearLayout) cell;
+        ((ImageView) c.getChildAt(0)).setImageBitmap(a.icon);
+        // Our own apps read better here without the family name.
+        ((TextView) c.getChildAt(1)).setText(a.label.startsWith("Osmium ") ? a.label.substring(7) : a.label);
+    }
+
+    private View buildDrawer() {
+        LinearLayout v = column();
+        v.setBackgroundColor(skin.bg);
+        v.setClickable(true);
+        search = new EditText(this);
+        search.setTypeface(text);
+        search.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        search.setTextColor(skin.fg);
+        search.setHintTextColor(skin.mute);
+        search.setHint("Search apps");
+        search.setBackground(round(skin.card, 26));
+        search.setPadding(dp(20), 0, dp(20), 0);
+        search.setSingleLine(true);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        // The no-learning flag asks the keyboard not to remember what is typed here.
+        search.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI | 0x1000000);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) { filter(); }
+        });
+        search.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView t, int action, KeyEvent e) {
+                if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true;
+                if (!shown.isEmpty() && t.length() > 0) open(shown.get(0));
+                return true;
+            }
+        });
+        v.addView(search, new LinearLayout.LayoutParams(-1, dp(52)));
+
+        empty = label("No app matches that", text, 15, skin.mute);
+        empty.setGravity(Gravity.CENTER);
+        empty.setVisibility(View.GONE);
+        v.addView(empty, top(32));
+
+        grid = new GridView(this);
+        grid.setNumColumns(4);
+        grid.setVerticalSpacing(dp(18));
+        grid.setPadding(0, dp(20), 0, dp(20));
+        grid.setClipToPadding(false);
+        grid.setVerticalScrollBarEnabled(false);
+        grid.setSelector(new ColorDrawable(0));
+        adapter = new AppAdapter();
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> p, View x, int i, long id) { open(shown.get(i)); }
+        });
+        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override public boolean onItemLongClick(AdapterView<?> p, View x, int i, long id) { appMenu(shown.get(i)); return true; }
+        });
+        v.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
+        return v;
+    }
+
+    private final class AppAdapter extends BaseAdapter {
+        @Override public int getCount() { return shown.size(); }
+        @Override public Object getItem(int i) { return shown.get(i); }
+        @Override public long getItemId(int i) { return i; }
+        @Override public View getView(int i, View old, ViewGroup parent) {
+            View c = old == null ? cell() : old;
+            bind(c, shown.get(i));
+            return c;
+        }
+    }
+
+    private void filter() {
+        if (adapter == null) return;
+        String q = search.getText().toString().trim().toLowerCase(Locale.getDefault());
+        shown.clear();
+        List<App> later = new ArrayList<App>();
+        for (App a : apps) {
+            String l = a.label.toLowerCase(Locale.getDefault());
+            if (l.startsWith(q)) shown.add(a);
+            else if (l.contains(q)) later.add(a);
+        }
+        shown.addAll(later);
+        empty.setVisibility(shown.isEmpty() && !q.isEmpty() ? View.VISIBLE : View.GONE);
+        adapter.notifyDataSetChanged();
+    }
+
+    private View buildCustomise() {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(skin.bg);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setClipToPadding(false);
+        LinearLayout v = column();
+        sv.addView(v, new FrameLayout.LayoutParams(-1, -2));
+        v.addView(label("Customise", dot, 44, skin.fg));
+
+        v.addView(label("Theme", text, 14, skin.mute), top(24));
+        int current = Arrays.asList(Skin.ALL).indexOf(skin);
+        LinearLayout line = null;
+        for (int i = 0; i < Skin.ALL.length; i++) {
+            if (i % 3 == 0) {
+                line = row();
+                v.addView(line, top(8));
+            }
+            final int pick = i;
+            Skin s = Skin.ALL[i];
+            LinearLayout tile = column();
+            tile.setPadding(dp(14), dp(12), dp(14), dp(12));
+            tile.setGravity(Gravity.BOTTOM);
+            GradientDrawable box = round(s.bg, 20);
+            box.setStroke(dp(i == current ? 3 : 1), i == current ? skin.fg : skin.dim);
+            tile.setBackground(ripple(box));
+            tile.addView(label("12", dot, 36, s.fg));
+            tile.addView(label(s.name, bold, 14, s.fg), top(4));
+            tile.setSelected(i == current);
+            tile.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) {
+                    prefs.edit().putInt("theme", pick).apply();
+                    getContentResolver().notifyChange(ThemeProvider.URI, null);
+                    changed();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(104), 1);
+            if (i % 3 != 0) lp.leftMargin = dp(8);
+            line.addView(tile, lp);
+        }
+
+        choices(v, "Icon shape", Icons.SHAPES, shape(), new Pick() {
+            @Override public void pick(int i) { prefs.edit().putInt("shape", i).apply(); }
+        });
+        choices(v, "Icon colours", new String[]{"Match theme", "Original"}, themedIcons() ? 0 : 1, new Pick() {
+            @Override public void pick(int i) { prefs.edit().putBoolean("themed", i == 0).apply(); }
+        });
+        choices(v, "Battery widget", new String[]{"Show", "Hide"}, prefs.getBoolean("battery", true) ? 0 : 1, new Pick() {
+            @Override public void pick(int i) { prefs.edit().putBoolean("battery", i == 0).apply(); }
+        });
+        choices(v, "Year widget", new String[]{"Show", "Hide"}, prefs.getBoolean("year", true) ? 0 : 1, new Pick() {
+            @Override public void pick(int i) { prefs.edit().putBoolean("year", i == 0).apply(); }
+        });
+
+        TextView def = pill("Choose default home app", true);
+        def.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                } catch (RuntimeException e) {
+                    Toast.makeText(MainActivity.this, "Open Settings and search for Default launcher", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+        lp.topMargin = dp(28);
+        v.addView(def, lp);
+        return sv;
+    }
+
+    private interface Pick { void pick(int i); }
+
+    private void choices(LinearLayout into, String title, String[] names, int current, final Pick pick) {
+        into.addView(label(title, text, 14, skin.mute), top(24));
+        LinearLayout line = row();
+        for (int i = 0; i < names.length; i++) {
+            final int n = i;
+            TextView t = pill(names[i], i == current);
+            t.setSelected(i == current);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) { pick.pick(n); changed(); }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
+            if (i > 0) lp.leftMargin = dp(8);
+            line.addView(t, lp);
+        }
+        into.addView(line, top(8));
+    }
+
+    // ---------------------------------------------------------------- moving between screens
+
+    private void show(int next, boolean keyboard) {
+        int before = screen;
+        screen = next;
+        home.setVisibility(next == HOME ? View.VISIBLE : View.GONE);
+        drawer.setVisibility(next == DRAWER ? View.VISIBLE : View.GONE);
+        customise.setVisibility(next == CUSTOMISE ? View.VISIBLE : View.GONE);
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (next == DRAWER) {
+            if (before != DRAWER) {
+                drawer.setTranslationY(dp(72));
+                drawer.setAlpha(0);
+                drawer.animate().translationY(0).alpha(1).setDuration(220).setInterpolator(new DecelerateInterpolator(1.6f)).start();
+            }
+            if (keyboard) {
+                search.requestFocus();
+                imm.showSoftInput(search, 0);
+            }
+        } else {
+            imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+            if (search.length() > 0) search.setText("");
+            search.clearFocus();
+            grid.setSelection(0);
+        }
+    }
+
+    /** On home, swipe up opens the drawer and swipe down opens notifications. In the drawer, swipe down closes it. */
+    private final class Root extends FrameLayout {
+        private float x0, y0;
+        private boolean done, atTop;
+
+        Root(Context c) {
+            super(c);
+            setFocusableInTouchMode(true);
+        }
+
+        @Override public void requestDisallowInterceptTouchEvent(boolean no) {
+            // Lists ask for this as soon as they scroll, which would hide the closing swipe from us.
+        }
+
+        private boolean swipe(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                x0 = e.getX();
+                y0 = e.getY();
+                done = false;
+                atTop = !grid.canScrollVertically(-1);
+            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !done) {
+                float dx = Math.abs(e.getX() - x0), dy = e.getY() - y0;
+                if (Math.abs(dy) < dp(40) || Math.abs(dy) < dx * 1.5f) return false;
+                if (screen == HOME && dy < 0) {
+                    done = true;
+                    show(DRAWER, false);
+                    return true;
+                }
+                if (screen == HOME) {
+                    done = true;
+                    openNotifications();
+                    return true;
+                }
+                if (screen == DRAWER && dy > 0 && atTop) {
+                    done = true;
+                    show(HOME, false);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) { return swipe(e); }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            swipe(e);
+            return true;
+        }
+    }
+
+    private void openNotifications() {
+        try {
+            Object bar = getSystemService("statusbar");
+            bar.getClass().getMethod("expandNotificationsPanel").invoke(bar);
+        } catch (Exception e) {
+            Log.w("OsmiumHome", "This phone does not let apps open notifications", e);
+        }
+    }
+
+    // ---------------------------------------------------------------- live values
+
+    private void refresh() {
+        if (clock == null) return;
+        Date now = new Date();
+        boolean h24 = DateFormat.is24HourFormat(this);
+        clock.setText(DateFormat.format(h24 ? "HH:mm" : "h:mm", now));
+        date.setText(DateFormat.format("EEEE d MMMM", now));
+
+        AlarmManager.AlarmClockInfo next = ((AlarmManager) getSystemService(ALARM_SERVICE)).getNextAlarmClock();
+        alarm.setText(next == null ? "" : "Alarm " + DateFormat.format(h24 ? "EEE HH:mm" : "EEE h:mm a", next.getTriggerTime()));
+
+        if (batteryDots != null && battery >= 0) {
+            batteryText.setText(battery + "%" + (charging ? "+" : ""));
+            batteryDots.set((battery + 1) / 2, 50);
+            batteryDots.setContentDescription(charging ? "Charging" : "Not charging");
+        }
+        if (yearDots != null) {
+            Calendar c = Calendar.getInstance();
+            int day = c.get(Calendar.DAY_OF_YEAR), days = c.getActualMaximum(Calendar.DAY_OF_YEAR);
+            yearText.setText(day * 100 / days + "%");
+            yearDots.set(day, days);
+            yearDots.setContentDescription("Day " + day + " of " + days);
+        }
+    }
+
+    // ---------------------------------------------------------------- small view helpers
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setBaselineAligned(false);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams top(int margin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(margin);
+        return lp;
+    }
+
+    private TextView label(String s, Typeface face, int size, int colour) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTypeface(face);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
+        t.setTextColor(colour);
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    private TextView pill(String s, boolean solid) {
+        TextView t = label(s, bold, 15, solid ? skin.bg : skin.fg);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(18), 0, dp(18), 0);
+        t.setBackground(ripple(round(solid ? skin.fg : skin.card, 26)));
+        return t;
+    }
+
+    private GradientDrawable round(int colour, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(colour);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    private Drawable ripple(Drawable d) {
+        return new RippleDrawable(ColorStateList.valueOf(skin.mute & 0x55FFFFFF), d, null);
+    }
+}

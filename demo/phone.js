@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s), calm = matchMedia('(prefers-reduced-
 // ---- themes: the screens are drawn in Ink greys, which become variables here ----
 const THEMES = [['#000000', '#171717', '#F5F5F5', '#A3A3A3', '#3D3D3D'], ['#E8E8E6', '#FFFFFF', '#111111', '#575757', '#D0D0CE'], ['#2A2C2E', '#393C3F', '#F1F2F3', '#BDC1C5', '#5B6064'], ['#0B1B3A', '#14294F', '#E6EEFF', '#A3B6DC', '#36507F'], ['#07120B', '#102216', '#B8F5C8', '#7DB58D', '#28492F'], ['#140D02', '#261B08', '#FFC66B', '#C7964A', '#4D3916']];
 const ROLE = { '000000': 'bg', 171717: 'card', F5F5F5: 'fg', 111111: 'on', A3A3A3: 'mute', B5B5B5: 'mute', '8C8C8C': 'mute', '7A7A7A': 'mute', '3D3D3D': 'dim', '4A4A4A': 'dim', '5A5A5A': 'dim', '6B6B6B': 'dim', '2A2A2A': 'dim', '1F1F1F': 'off', 575757: 'soft' };
-const OWN = ['Main', 'Themes', 'Privacy', 'Camera']; // screens that keep their own colours
+const OWN = ['Themes', 'Privacy', 'Camera']; // screens that keep their own colours
 let theme = 0;
 const paint = (s) => s.replace(/#([0-9A-F]{6})\b/gi, (m, h) => (ROLE[h.toUpperCase()] ? 'var(--' + ROLE[h.toUpperCase()] + ')' : m)).replace(/rgb\((\d+), ?\1, ?\1\)/g, (m, k) => 'color-mix(in srgb, var(--fg) ' + Math.round(Math.min(k, 245) / 2.45) + '%, var(--bg))');
 function setTheme(i) {
@@ -79,6 +79,7 @@ const boot = (() => {
 const live = {}, INFO = {};
 let now = '', trail = [], stopLast = () => {}, toastTimer = 0, touring = 0;
 const phone = {
+  themes: THEMES,
   go(key, back) {
     if (key === now) return;
     stopLast(); $('#toast').hidden = true;
@@ -110,7 +111,7 @@ const phone = {
     about(key);
   },
   back() {
-    if (now === 'OsmiumPrivacy' && live[now].back()) return;
+    if (live[now] && live[now].back && live[now].back()) return; // an app's own inner page first
     if (['Lock', 'Pin', 'Boot', 'Main'].includes(now)) return;
     phone.go(trail.pop() || 'Main', true);
   },
@@ -172,11 +173,11 @@ addEventListener('pointercancel', () => (from = null));
 const D = 'Design', B = 'Ban gaya';
 const LIST = [
   ['Shuruaat', [['Boot', 'Boot animation', B, 'Phone on hote hi dots se Os ban jata hai. Yehi asli file phone mein jayegi.'], ['Setup', 'First start', D, 'Pehli baar chalu karne par bhasha, theme aur privacy chuno. Koi account nahi maangta.'], ['Lock', 'Lock screen', 'v2.0', 'Badi dot ghadi. Message ka text chhupa rehta hai. Kahin bhi tap karo ya upar swipe karo.']]],
-  ['Roz ka use', [['Main', 'Home', 'v1.1', 'Ghadi, battery aur kitne tracker ruke. Niche se theme badlo: poora phone badal jayega.'], ['Drawer', 'App drawer', 'v1.1', 'Saare apps, smooth icons aur search. Home par upar swipe karne se khulta hai.'], ['Quick', 'Quick settings', D, 'Upar se niche swipe karo. Camera, mic aur location yahin se band. Version 1.0 mein stock wali rahegi, hamare rangon mein.'], ['Recents', 'Recent apps', D, 'Khule hue apps. Beech wale par tap karke wapas jao.'], ['Gestures', 'Gestures', 'v1.0', 'Android ke gestures 1.0 mein honge. Double tap aur face down jaise extra baad mein.'], ['Power', 'Volume and power', D, 'Volume dots mein. Lockdown ya Restart par do baar tap karke dekho.'], ['Ambient', 'Ambient clock', D, 'Charging ke waqt dikhne wali dheemi ghadi.'], ['Motion', 'Animations', D, 'Charging, unlock aur baaki dot animations.']]],
+  ['Roz ka use', [['Main', 'Osmium Home', B, 'Asli app jaisi. Customise dabakar theme badlo, poora phone badal jayega. Upar swipe karo to app drawer.'], ['Drawer', 'App drawer', B, 'Saare apps, smooth icons aur search. Home par upar swipe karne se khulta hai.'], ['Quick', 'Quick settings', D, 'Upar se niche swipe karo. Camera, mic aur location yahin se band. Version 1.0 mein stock wali rahegi, hamare rangon mein.'], ['Recents', 'Recent apps', D, 'Khule hue apps. Beech wale par tap karke wapas jao.'], ['Gestures', 'Gestures', 'v1.0', 'Android ke gestures 1.0 mein honge. Double tap aur face down jaise extra baad mein.'], ['Power', 'Volume and power', D, 'Volume dots mein. Lockdown ya Restart par do baar tap karke dekho.'], ['Ambient', 'Ambient clock', D, 'Charging ke waqt dikhne wali dheemi ghadi.'], ['Motion', 'Animations', D, 'Charging, unlock aur baaki dot animations.']]],
   ['Privacy', [['OsmiumPrivacy', 'Osmium Privacy app', B, 'Yehi app ban chuki hai. Kisi bhi row par tap karo. Lockdown set karke dabao to sirf PIN chalega: koi bhi 4 number.'], ['Privacy', 'Privacy dashboard', D, 'Agla kadam: har app ka internet yahin se band.'], ['Permission', 'Permission request', D, 'App kuch maange to saaf bhasha mein poochta hai.'], ['Network', 'Network', D, 'DNS, VPN aur kaun sa app net use kar raha hai.']]],
   ['System', [['Settings', 'Settings', 'v1.0', 'Android 17 ki stock Settings, hamare rang mein. Sabse upar Osmium Privacy jodi hai.'], ['Themes', 'Themes', D, '6 theme. Chunte hi poora phone badalta hai. Version 1.0 mein black and white wali aayegi.'], ['Widgets', 'Widgets', 'v1.1', 'Hamare apne widgets.'], ['Icons', 'App icons', 'v1.0', 'Smooth icon set.'], ['Update', 'System update', D, 'Bina reinstall ke naya version.']]],
   ['Calls aur messages', [['Incoming', 'Incoming call', D, 'Call aane par. Answer dabao.'], ['InCall', 'During a call', D, 'Call ke beech ki screen.'], ['Phone', 'Phone', D, 'Dialer aur recent calls.'], ['Contacts', 'Contacts', D, 'Contacts isi phone par rehte hain.'], ['Messages', 'Messages', D, 'SMS list, OTP alag se.'], ['Chat', 'Chat and keyboard', D, 'Chat aur hamara keyboard.']]],
-  ['Baaki apps', [['Camera', 'Camera', 'v1.2', 'Seedhi saadi camera. Pro button dabao.'], ['CameraPro', 'Camera Pro', 'v1.2', 'Blackmagic se inspired: ISO, shutter, focus.'], ['Gallery', 'Gallery', 'v1.2', 'Share karte waqt location hata deti hai.'], ['Music', 'Music', D, 'Phone ke gaane.'], ['Recorder', 'Recorder', D, 'Awaaz record karo.'], ['Clock', 'Clock', D, 'Alarm, timer, stopwatch.'], ['Calculator', 'Calculator', D, 'Button dabao, asli hisaab karta hai.'], ['Calendar', 'Calendar', D, 'Din aur events.'], ['Files', 'Files', D, 'Phone ki files.'], ['Browser', 'Browser', D, 'Tracker rokne wala browser.']]]
+  ['Baaki apps', [['Camera', 'Camera', 'v1.2', 'Seedhi saadi camera. Pro button dabao.'], ['CameraPro', 'Camera Pro', 'v1.2', 'Blackmagic se inspired: ISO, shutter, focus.'], ['Gallery', 'Osmium Gallery', B, 'Photo kholo, Share dabao: location hat jati hai. Delete kiya to Bin mein 30 din. Select se kai photo ek saath.'], ['Music', 'Music', D, 'Phone ke gaane.'], ['Recorder', 'Recorder', D, 'Awaaz record karo.'], ['Clock', 'Clock', D, 'Alarm, timer, stopwatch.'], ['Calculator', 'Calculator', D, 'Button dabao, asli hisaab karta hai.'], ['Calendar', 'Calendar', D, 'Din aur events.'], ['Files', 'Files', D, 'Phone ki files.'], ['Browser', 'Browser', D, 'Tracker rokne wala browser.']]]
 ];
 const ORDER = LIST.flatMap((g) => g[1].map((s) => s[0]));
 LIST.forEach((g) => g[1].forEach((s) => (INFO[s[0]] = s)));

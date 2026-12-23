@@ -5,6 +5,8 @@ A monochrome, privacy-first Android, built in modules. The apps and modules are 
 | Folder | What it is | State |
 |---|---|---|
 | `apps/privacy` | Osmium Privacy: shows which apps can use the camera, microphone, location, SMS and more | Opens on a POCO M2 Pro with Android 12 |
+| `apps/home` | Osmium Home: dot clock, battery and year dots, smooth icons, app drawer, six themes | Built, its own tests pass on a POCO M2 Pro |
+| `apps/gallery` | Osmium Gallery: photos, albums, zoom, bin; removes the location when you share a photo | Built, its own tests pass on a POCO M2 Pro |
 | `boot-animation` | Draws the dot "Os" start-up animation | Built, not tested on a phone |
 | `modules` | Packs the boot animation, theme, privacy defaults and Privacy app as Magisk modules | Built, not tested on a phone |
 | `design/screens` | The 34 screen designs | Design |
@@ -59,6 +61,8 @@ Needs Ubuntu packages `openjdk-21-jdk-headless aapt apksigner zipalign dalvik-ex
 export OSMIUM_KEY=/path/to/OSMIUM_KEY   # osmium-release.keystore + password.txt
 (cd boot-animation && python3 make.py)
 sh apps/privacy/build.sh
+sh apps/build.sh home                    # writes apps/out/OsmiumHome.apk
+sh apps/build.sh gallery
 (cd modules && python3 make.py)         # writes modules/out/*.zip
 (cd demo && python3 build.py)           # rebuilds screens.js after a design change
 ```
@@ -74,9 +78,9 @@ sh apps/privacy/build.sh
 
 ## Versions
 
-- **1.0** crDroid 13.2 with our theme, boot animation, privacy defaults, Privacy app, microG, F-Droid, Aurora
-- **1.1** Home, app drawer, widgets
-- **1.2** Gallery that removes location on share, Pro camera, one-time codes that delete themselves
+- **1.0** crDroid 13.2 with our theme, boot animation, privacy defaults, Privacy, Home and Gallery apps, microG, F-Droid, Aurora
+- **1.1** Our own widgets
+- **1.2** Pro camera, one-time codes that delete themselves
 - **2.0** Dot lock screen, own update server, final build without root
 
 ## License
