@@ -1,0 +1,31 @@
+# Builds the stock apps with the Osmium changes. The result is unsigned: the signing key is never on GitHub.
+name: stock apps
+on:
+  push:
+    branches: [main]
+    paths: ['stock/**', '.github/workflows/stock.yml']
+permissions:
+  contents: write
+concurrency: stock
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: build
+        run: |
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          for a in camera gallery; do
+            if sh stock/apply.sh $a "$RUNNER_TEMP/$a" > "$out/$a.log" 2>&1 &&
+              (cd "$RUNNER_TEMP/$a" && chmod +x gradlew && ./gradlew --no-daemon :app:assembleRelease) >> "$out/$a.log" 2>&1
+            then cp "$RUNNER_TEMP/$a"/app/build/outputs/apk/release/*.apk "$out/$a-unsigned.apk"
+            else echo "FAILED $a" >> "$out/$a.log"; fi
+          done
+      - name: hand over
+        run: |
+          cd "$RUNNER_TEMP/out"; echo "${{ github.sha }}" > commit
+          git init -q -b builds; git add -A
+          git -c user.name=Osmium -c user.email=dev@osmium.invalid commit -qm "build of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" builds
