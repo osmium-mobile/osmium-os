@@ -7,8 +7,9 @@ A monochrome, privacy-first Android, built in modules. The apps and modules are 
 | `apps/privacy` | Osmium Privacy: shows which apps can use the camera, microphone, location, SMS and more | Opens on a POCO M2 Pro with Android 12 |
 | `apps/home` | Osmium Home: dot clock, battery and year dots, smooth icons, app drawer, six themes | Built, its own tests pass on a POCO M2 Pro |
 | `apps/gallery` | Osmium Gallery: photos, albums, zoom, bin; removes the location when you share a photo | Built, its own tests pass on a POCO M2 Pro |
+| `apps/camera` | Osmium Camera: simple screen for photo and video; Pro button for ISO, shutter, EV, white, focus and light graph; never saves a place | Built, its own tests pass on a POCO M2 Pro |
 | `boot-animation` | Draws the dot "Os" start-up animation | Built, not tested on a phone |
-| `modules` | Packs the boot animation, theme, privacy defaults and Privacy app as Magisk modules | Built, not tested on a phone |
+| `modules` | Packs the boot animation, theme, privacy defaults and all apps as Magisk modules | Built and checked against the files of crDroid 13.2, not run on a phone |
 | `design/screens` | The 34 screen designs | Design |
 | `demo` | The whole phone as a web page; open `index.html` | Works |
 
@@ -63,6 +64,7 @@ export OSMIUM_KEY=/path/to/OSMIUM_KEY   # osmium-release.keystore + password.txt
 sh apps/privacy/build.sh
 sh apps/build.sh home                    # writes apps/out/OsmiumHome.apk
 sh apps/build.sh gallery
+sh apps/build.sh camera
 (cd modules && python3 make.py)         # writes modules/out/*.zip
 (cd demo && python3 build.py)           # rebuilds screens.js after a design change
 ```
