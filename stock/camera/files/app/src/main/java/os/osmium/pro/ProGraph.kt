@@ -9,79 +9,25 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.os.Handler
-import android.os.Looper
+import android.graphics.RectF
 import android.util.AttributeSet
-import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
-import android.view.ViewGroup
+import androidx.camera.view.PreviewView
 import androidx.core.view.children
 import kotlin.math.max
 
-/** The light graph: dark on the left, bright on the right. It reads a tiny copy of the preview. */
+/** The light graph: dark on the left, bright on the right. */
 class ProGraph @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : View(context, attrs) {
-    /** The view that holds the camera picture. */
-    var source: ViewGroup? = null
-
     private val paint = Paint().apply { color = 0xFFF5F5F5.toInt() }
-    private val main = Handler(Looper.getMainLooper())
-    private val tiny by lazy { Bitmap.createBitmap(WIDE, TALL, Bitmap.Config.ARGB_8888) }
-    private val pixels = IntArray(WIDE * TALL)
     private var light: IntArray? = null
-    private var copying = false
 
-    private val tick = object : Runnable {
-        override fun run() {
-            look()
-            main.postDelayed(this, 200)
-        }
-    }
-
-    private fun look() {
-        when (val v = source?.children?.firstOrNull { it is TextureView || it is SurfaceView }) {
-            is TextureView -> if (v.isAvailable) {
-                v.getBitmap(tiny)
-                count()
-            }
-
-            is SurfaceView -> if (!copying && v.holder.surface?.isValid == true) {
-                copying = true
-                try {
-                    PixelCopy.request(v, tiny, {
-                        copying = false
-                        if (it == PixelCopy.SUCCESS) count()
-                    }, main)
-                } catch (_: IllegalArgumentException) {
-                    copying = false // the picture went away between the check and the copy
-                }
-            }
-        }
-    }
-
-    private fun count() {
-        tiny.getPixels(pixels, 0, WIDE, 0, 0, WIDE, TALL)
-        show(ProMath.light(pixels, BARS))
-    }
-
-    fun show(light: IntArray) {
+    fun show(light: IntArray?) {
         this.light = light
         invalidate()
-    }
-
-    /** Works only while it can be seen. */
-    override fun onVisibilityAggregated(isVisible: Boolean) {
-        super.onVisibilityAggregated(isVisible)
-        main.removeCallbacks(tick)
-        if (isVisible) main.post(tick) else light = null
-    }
-
-    override fun onDetachedFromWindow() {
-        main.removeCallbacks(tick)
-        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -99,10 +45,67 @@ class ProGraph @JvmOverloads constructor(
             canvas.drawRect(left + i * step, floor - t, left + (i + .75f) * step, floor, paint)
         }
     }
+}
+
+/** Focus peaking and zebra, laid exactly over the camera picture. */
+class ProMarks @JvmOverloads constructor(
+    context: Context, attrs: AttributeSet? = null
+) : View(context, attrs) {
+    var over: PreviewView? = null
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val place = RectF()
+    private var marks: Bitmap? = null
+
+    fun show(marks: Bitmap?) {
+        if (marks == null && this.marks == null) return
+        this.marks = marks
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val b = marks ?: return
+        val v = over?.children?.firstOrNull { it is TextureView || it is SurfaceView } ?: return
+        // A TextureView's picture was taken as the whole view; see ProEyes.
+        val whole = v is TextureView
+        val w = if (whole) width.toFloat() else v.scaleX * v.width
+        val h = if (whole) height.toFloat() else v.scaleY * v.height
+        place.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
+        canvas.drawBitmap(b, null, place, paint)
+    }
+}
+
+/** How loud the recording is: a row of dots. The last ones turn red when the sound is about to break up. */
+class ProMeter @JvmOverloads constructor(
+    context: Context, attrs: AttributeSet? = null
+) : View(context, attrs) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var level = 0f
+
+    /** [amplitude] goes from 0 to 1. It falls slowly, so short peaks can be seen. */
+    fun show(amplitude: Double) {
+        level = max(ProMath.loudness(amplitude), level - .04f)
+        invalidate()
+    }
+
+    fun reset() {
+        level = 0f
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val step = (width - paddingLeft - paddingRight) / DOTS.toFloat()
+        val on = (level * DOTS + .5f).toInt()
+        for (i in 0 until DOTS) {
+            paint.color = when {
+                i >= on -> 0x40FFFFFF
+                i >= DOTS - 2 -> ProMath.RED
+                else -> 0xFFF5F5F5.toInt()
+            }
+            canvas.drawCircle(paddingLeft + (i + .5f) * step, height / 2f, step * .34f, paint)
+        }
+    }
 
     private companion object {
-        const val WIDE = 48
-        const val TALL = 64
-        const val BARS = 36
+        const val DOTS = 14
     }
 }

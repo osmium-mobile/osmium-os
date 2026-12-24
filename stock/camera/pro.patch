@@ -1,5 +1,5 @@
 diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-index 5d3c6fa..83a1282 100644
+index 5d3c6fa..c437a69 100644
 --- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 +++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 @@ -137,6 +137,7 @@ import org.lineageos.aperture.utils.GoogleLensUtils
@@ -66,7 +66,7 @@ index 5d3c6fa..83a1282 100644
              }
          }
  
-+        launch { proControls.followEv() }
++        launch { proControls.follow() }
 +
          launch {
              viewModel.cameraConfiguration.collectLatest { cameraConfiguration ->
@@ -132,10 +132,27 @@ index 0847e6f..555ebe5 100644
       * The [CameraFacing] of this camera.
       */
 diff --git a/app/src/main/res/layout/activity_camera.xml b/app/src/main/res/layout/activity_camera.xml
-index d5f291f..a459df6 100644
+index d5f291f..2445b4d 100644
 --- a/app/src/main/res/layout/activity_camera.xml
 +++ b/app/src/main/res/layout/activity_camera.xml
-@@ -92,7 +92,7 @@
+@@ -47,6 +47,16 @@
+         app:layout_constraintTop_toTopOf="@+id/viewFinder"
+         tools:ignore="ContentDescription" />
+ 
++    <os.osmium.pro.ProMarks
++        android:id="@+id/proMarks"
++        android:layout_width="0dp"
++        android:layout_height="0dp"
++        android:importantForAccessibility="no"
++        app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintStart_toStartOf="@+id/viewFinder"
++        app:layout_constraintTop_toTopOf="@+id/viewFinder" />
++
+     <org.lineageos.aperture.ui.views.GridView
+         android:id="@+id/gridView"
+         android:layout_width="0dp"
+@@ -92,7 +102,7 @@
          android:layout_width="250dp"
          android:layout_height="32dp"
          android:visibility="gone"
@@ -144,7 +161,7 @@ index d5f291f..a459df6 100644
          app:layout_constraintEnd_toEndOf="parent"
          app:layout_constraintStart_toStartOf="parent"
          app:thumbColor="@android:color/white"
-@@ -118,6 +118,130 @@
+@@ -118,6 +128,176 @@
          app:trackColorGradientEnd="#242424"
          app:trackColorGradientStart="#8d9299" />
  
@@ -179,6 +196,19 @@ index d5f291f..a459df6 100644
 +        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
 +        app:layout_constraintTop_toBottomOf="@+id/proToggle" />
 +
++    <os.osmium.pro.ProMeter
++        android:id="@+id/proMeter"
++        android:layout_width="120dp"
++        android:layout_height="20dp"
++        android:layout_marginTop="4dp"
++        android:layout_marginEnd="12dp"
++        android:background="#99000000"
++        android:contentDescription="@string/pro_meter_description"
++        android:paddingHorizontal="6dp"
++        android:visibility="gone"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintTop_toBottomOf="@+id/proGraph" />
++
 +    <LinearLayout
 +        android:id="@+id/proPanel"
 +        android:layout_width="0dp"
@@ -191,6 +221,39 @@ index d5f291f..a459df6 100644
 +        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
 +        app:layout_constraintEnd_toEndOf="parent"
 +        app:layout_constraintStart_toStartOf="parent">
++
++        <HorizontalScrollView
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginBottom="4dp"
++            android:scrollbars="none">
++
++            <LinearLayout
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:orientation="horizontal">
++
++                <TextView
++                    android:id="@+id/proPeaking"
++                    style="@style/Osmium.ProChip"
++                    android:text="@string/pro_peaking" />
++
++                <TextView
++                    android:id="@+id/proZebra"
++                    style="@style/Osmium.ProChip"
++                    android:text="@string/pro_zebra" />
++
++                <TextView
++                    android:id="@+id/proFps"
++                    style="@style/Osmium.ProChip"
++                    android:text="@string/pro_fps_auto" />
++
++                <TextView
++                    android:id="@+id/proAngle"
++                    style="@style/Osmium.ProChip"
++                    android:text="@string/pro_angle" />
++            </LinearLayout>
++        </HorizontalScrollView>
 +
 +        <LinearLayout
 +            android:id="@+id/proDialRow"
@@ -275,7 +338,7 @@ index d5f291f..a459df6 100644
      <HorizontalScrollView
          android:id="@+id/secondaryTopBarLayout"
          android:layout_width="0dp"
-@@ -126,7 +250,7 @@
+@@ -126,7 +306,7 @@
          android:fillViewport="true"
          android:scrollbars="none"
          android:visibility="gone"

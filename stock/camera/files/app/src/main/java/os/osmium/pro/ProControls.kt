@@ -21,10 +21,16 @@ import androidx.camera.camera2.interop.CameraControlCamera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.applyCamera2InteropAsync
 import androidx.camera.extensions.ExtensionMode
+import androidx.camera.video.AudioStats
+import androidx.camera.video.ExperimentalAudioApi
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.core.view.isVisible
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
@@ -60,7 +66,7 @@ val WHITES = linkedMapOf(
  * The Pro button, its panel and the light graph. With Pro off the camera is the plain stock one:
  * nothing is sent to the sensor and nothing runs.
  */
-@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class, ExperimentalAudioApi::class)
 class ProControls(
     private val activity: CameraActivity,
     private val viewModel: CameraViewModel,
@@ -80,6 +86,8 @@ class ProControls(
         var time: Long = 0,
         var white: Int = CameraMetadata.CONTROL_AWB_MODE_AUTO,
         var focus: Float = -1f,
+        /** Kept beside the time, so the angle stays the same when the frame rate changes. */
+        var angle: Float = 0f,
     ) {
         val hand get() = iso > 0
     }
@@ -91,6 +99,16 @@ class ProControls(
     private val dial = activity.findViewById<ProDial>(R.id.proDial)
     private val auto = activity.findViewById<TextView>(R.id.proAuto)
     private val graph = activity.findViewById<ProGraph>(R.id.proGraph)
+    private val marks = activity.findViewById<ProMarks>(R.id.proMarks)
+    private val meter = activity.findViewById<ProMeter>(R.id.proMeter)
+    private val peakingChip = activity.findViewById<TextView>(R.id.proPeaking)
+    private val zebraChip = activity.findViewById<TextView>(R.id.proZebra)
+    private val fpsChip = activity.findViewById<TextView>(R.id.proFps)
+    private val angleChip = activity.findViewById<TextView>(R.id.proAngle)
+    private val eyes = ProEyes(viewFinder) {
+        graph.show(it.light)
+        marks.show(it.marks)
+    }
     private val cells = Knob.entries.associateWith { activity.findViewById<ViewGroup>(it.cell) }
 
     private var configuration: CameraConfiguration? = null
@@ -99,6 +117,9 @@ class ProControls(
     private var picked: Knob? = null
     private var available = false
     private var wanted = prefs.getBoolean("on", false)
+    private var inAngles = prefs.getBoolean("angles", false)
+    private var canChangeFps = false
+    private var resumed = false
     private var evRange: ClosedRange<Int> = 0..0
     private var evLevel = .5f
 
@@ -121,7 +142,38 @@ class ProControls(
     private var flashRested = false
 
     init {
-        graph.source = viewFinder
+        marks.over = viewFinder
+        eyes.peaking = prefs.getBoolean("peaking", false)
+        eyes.zebra = prefs.getBoolean("zebra", false)
+        peakingChip.setOnClickListener {
+            eyes.peaking = !eyes.peaking
+            keep("peaking", eyes.peaking)
+        }
+        zebraChip.setOnClickListener {
+            eyes.zebra = !eyes.zebra
+            keep("zebra", eyes.zebra)
+        }
+        angleChip.setOnClickListener {
+            inAngles = !inAngles
+            if (inAngles && wish.hand) {
+                setAngle(ProMath.nearestAngle(wish.time, frame()))
+                apply()
+            }
+            keep("angles", inAngles)
+            if (picked == Knob.TIME) dial(Knob.TIME)
+        }
+        fpsChip.setOnClickListener { viewModel.cycleVideoFrameRate() }
+        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) {
+                resumed = true
+                watchPicture()
+            }
+
+            override fun onPause(owner: LifecycleOwner) {
+                resumed = false
+                watchPicture()
+            }
+        })
         toggle.setOnClickListener { turn(!wanted) }
         auto.setOnClickListener { automatic() }
         cells.forEach { (knob, cell) ->
@@ -150,7 +202,10 @@ class ProControls(
         nowIso = 0
         nowTime = 0
         nowFocus = -1f
-        if (wish.hand) wish.time = min(wish.time, slowest())
+        if (wish.hand) {
+            if (showsAngle && wish.angle > 0) wish.time = angleTime(wish.angle)
+            wish.time = min(wish.time, slowest())
+        }
         pick(null)
         refresh()
     }
@@ -212,12 +267,30 @@ class ProControls(
         cells.values.forEach { it.smoothRotate(degrees) }
     }
 
-    /** Follows the exposure compensation, which the stock screen also changes. */
-    suspend fun followEv() {
-        viewModel.exposureCompensationRangeToLevel.collect { (range, level) ->
-            evRange = range
-            evLevel = level
-            values()
+    /** Follows what the stock screen also changes, and the sound of a running recording. */
+    suspend fun follow() = coroutineScope {
+        launch {
+            viewModel.exposureCompensationRangeToLevel.collect { (range, level) ->
+                evRange = range
+                evLevel = level
+                values()
+            }
+        }
+        launch {
+            viewModel.isVideoFrameRateButtonEnabled.collect {
+                canChangeFps = it
+                chips()
+            }
+        }
+        launch {
+            viewModel.videoRecordEvent.collect { event ->
+                val sound = event.recordingStats.audioStats
+                val heard = isOn && event !is VideoRecordEvent.Finalize
+                        && sound.audioState == AudioStats.AUDIO_STATE_ACTIVE
+                if (meter.isVisible != heard) meter.reset()
+                meter.isVisible = heard
+                if (heard) meter.show(sound.audioAmplitude)
+            }
         }
     }
 
@@ -241,7 +314,43 @@ class ProControls(
         toggle.setTextColor(if (wanted) Color.BLACK else Color.WHITE)
         panel.isVisible = isOn
         graph.isVisible = isOn
+        if (!isOn) meter.isVisible = false
+        watchPicture()
+        chips()
         values()
+    }
+
+    private fun watchPicture() {
+        val look = isOn && resumed
+        if (look) eyes.start() else eyes.stop()
+        if (!look) {
+            graph.show(null)
+            marks.show(null)
+        }
+    }
+
+    private fun keep(name: String, on: Boolean) {
+        prefs.edit().putBoolean(name, on).apply()
+        if (!eyes.peaking && !eyes.zebra) marks.show(null)
+        chips()
+        values()
+    }
+
+    private fun chips() {
+        val video = configuration as? CameraConfiguration.Video
+        fpsChip.isVisible = video != null
+        fpsChip.isEnabled = canChangeFps
+        fpsChip.alpha = if (canChangeFps) 1f else .4f
+        fpsChip.text = video?.videoFrameRate?.let {
+            activity.getString(R.string.pro_fps, it.value)
+        } ?: activity.getString(R.string.pro_fps_auto)
+        angleChip.isVisible = video != null && can(Knob.TIME)
+        for ((chip, on) in listOf(
+            peakingChip to eyes.peaking, zebraChip to eyes.zebra, angleChip to inAngles
+        )) {
+            chip.isSelected = on
+            chip.setTextColor(if (on) Color.BLACK else Color.WHITE)
+        }
     }
 
     private fun can(knob: Knob): Boolean {
@@ -265,7 +374,15 @@ class ProControls(
 
     private fun text(knob: Knob): String = when (knob) {
         Knob.ISO -> (if (wish.hand) wish.iso else nowIso).let { if (it > 0) it.toString() else "-" }
-        Knob.TIME -> ProMath.time(if (wish.hand) wish.time else nowTime)
+        Knob.TIME -> {
+            val time = if (wish.hand) wish.time else nowTime
+            when {
+                !showsAngle || time <= 0 -> ProMath.time(time)
+                wish.hand && wish.angle > 0 -> ProMath.angle(wish.angle.toDouble())
+                else -> ProMath.angle(time * 360.0 / frame())
+            }
+        }
+
         Knob.EV -> when {
             wish.hand -> "-"
             evIndex() == 0 -> "0"
@@ -316,12 +433,18 @@ class ProControls(
                 }
             }
 
-            Knob.TIME -> {
+            Knob.TIME -> if (showsAngle) {
+                val at = ProMath.nearestAngle(if (wish.hand) wish.time else nowTime, frame())
+                dial.set(ProMath.ANGLES.size, 1, at) { step -> byHand { setAngle(step) } }
+            } else {
                 val low = max(c.time!!.lower, ProMath.FASTEST)
                 val n = ProMath.thirds(low.toDouble(), slowest().toDouble())
                 val at = max(low, if (wish.hand) wish.time else nowTime)
                 dial.set(n, 3, ProMath.nearest(low.toDouble(), at.toDouble(), n)) { step ->
-                    byHand { time = ProMath.third(low.toDouble(), step).roundToLong() }
+                    byHand {
+                        time = ProMath.third(low.toDouble(), step).roundToLong()
+                        angle = 0f
+                    }
                 }
             }
 
@@ -354,6 +477,7 @@ class ProControls(
         if (!wish.hand) {
             wish.iso = c.iso!!.clamp(if (nowIso > 0) nowIso else 100)
             wish.time = min(slowest(), c.time!!.clamp(if (nowTime > 0) nowTime else 10_000_000L))
+            if (showsAngle) setAngle(ProMath.nearestAngle(wish.time, frame()))
         }
         wish.change()
         changed()
@@ -361,7 +485,7 @@ class ProControls(
 
     private fun automatic() {
         when (picked) {
-            Knob.ISO, Knob.TIME -> { wish.iso = 0; wish.time = 0 }
+            Knob.ISO, Knob.TIME -> { wish.iso = 0; wish.time = 0; wish.angle = 0f }
             Knob.EV -> viewModel.setExposureCompensationLevel(.5f)
             Knob.WHITE -> wish.white = CameraMetadata.CONTROL_AWB_MODE_AUTO
             Knob.FOCUS -> wish.focus = -1f
@@ -380,6 +504,17 @@ class ProControls(
     }
 
     // ---- the camera
+
+    private val showsAngle get() = inAngles && configuration is CameraConfiguration.Video
+
+    private fun angleTime(angle: Float) =
+        ProMath.angleTime(angle, frame()).let { t -> caps?.time?.clamp(t) ?: t }
+
+    /** Changes the wish only; the caller sends it. */
+    private fun setAngle(index: Int) {
+        wish.angle = ProMath.ANGLES[index]
+        wish.time = min(slowest(), angleTime(wish.angle))
+    }
 
     /** One picture of the video, or the usual 1/30 s for photos. */
     private fun frame() = (configuration as? CameraConfiguration.Video)?.let {

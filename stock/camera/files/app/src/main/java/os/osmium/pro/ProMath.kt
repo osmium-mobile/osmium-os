@@ -6,8 +6,10 @@
 package os.osmium.pro
 
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -70,11 +72,60 @@ object ProMath {
         return Exposure(brighter, slowest, max(frame, slowest))
     }
 
-    /** How many pixels of each brightness, in as many bars as asked. */
-    fun light(pixels: IntArray, bars: Int) = IntArray(bars).also { r ->
-        for (c in pixels) {
-            val y = ((c shr 16 and 255) * 54 + (c shr 8 and 255) * 183 + (c and 255) * 19) shr 8
-            r[min(bars - 1, y * bars / 256)]++
+    /** Shutter angles film makers know. 180 degrees is half of each picture's time. */
+    val ANGLES = floatArrayOf(11.25f, 22.5f, 45f, 90f, 144f, 172.8f, 180f, 216f, 270f, 360f)
+
+    fun angleTime(angle: Float, frame: Long) = (frame * (angle / 360.0)).roundToLong()
+
+    fun nearestAngle(time: Long, frame: Long): Int {
+        val angle = time * 360.0 / frame
+        return ANGLES.indices.minBy { abs(ln(max(angle, .01) / ANGLES[it])) }
+    }
+
+    fun angle(degrees: Double): String {
+        val s = String.format(Locale.US, if (degrees < 10) "%.1f" else "%.0f", degrees)
+        return (if (abs(degrees - 172.8) < .05) "172.8" else s) + "\u00B0"
+    }
+
+    /** From an amplitude of 0..1 to 0..1 on a scale of 60 decibels, which is how loud it sounds. */
+    fun loudness(amplitude: Double) =
+        if (amplitude <= 0.001) 0f else (1 + log10(min(1.0, amplitude)) / 3).toFloat()
+
+    /** Turns pixels into their brightness, 0..255, in place. */
+    fun luma(pixels: IntArray) = pixels.also {
+        for (i in it.indices) {
+            val c = it[i]
+            it[i] = ((c shr 16 and 255) * 54 + (c shr 8 and 255) * 183 + (c and 255) * 19) shr 8
         }
+    }
+
+    /** How many pixels of each brightness, in as many bars as asked. */
+    fun light(luma: IntArray, bars: Int) = IntArray(bars).also { r ->
+        for (y in luma) r[min(bars - 1, y * bars / 256)]++
+    }
+
+    const val RED = 0xFFFF3B30.toInt()
+    private const val STRIPE = 0xC0000000.toInt()
+    private const val TOO_BRIGHT = 242 // 95 %
+    private const val SHARP = 56
+
+    /** Red on the edges that are in focus, stripes where the picture is about to lose its detail to white. */
+    fun marks(
+        luma: IntArray, w: Int, h: Int, peaking: Boolean, zebra: Boolean,
+        out: IntArray = IntArray(luma.size),
+    ): IntArray {
+        out.fill(0)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            val c = luma[i]
+            if (zebra && c >= TOO_BRIGHT && (x + y) % 10 < 4) out[i] = STRIPE
+            if (peaking && x > 0 && y > 0 && x < w - 1 && y < h - 1) {
+                // A sharp edge changes direction within one pixel; a soft one, however strong, does not.
+                val bend = abs(2 * c - luma[i - 1] - luma[i + 1]) +
+                        abs(2 * c - luma[i - w] - luma[i + w])
+                if (bend > SHARP) out[i] = RED
+            }
+        }
+        return out
     }
 }

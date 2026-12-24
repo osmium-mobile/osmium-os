@@ -9,7 +9,7 @@ A monochrome, privacy-first Android, built in modules. The apps and modules are 
 | `apps/gallery` | Osmium Gallery: photos, albums, zoom, bin; removes the location when you share a photo | Built, its own tests pass on a POCO M2 Pro |
 | `apps/camera` | Osmium Camera: simple screen for photo and video; Pro button for ISO, shutter, EV, white, focus and light graph; never saves a place | Built, its own tests pass on a POCO M2 Pro |
 | `apps/themes` | Osmium Themes: 16 themes such as Ink, Cyberpunk and Sakura, or make your own; colours Osmium apps, the wallpaper and, on Osmium OS, the whole system | Built, its own tests pass on a POCO M2 Pro; system colours not run yet |
-| `stock` | Builds the stock Android 17 camera (Aperture) and gallery (Glimpse) from source, with our changes on top | Both build and open on a POCO M2 Pro. The camera now has a Pro button (ISO, shutter, EV, white, focus, light graph): checked with a pretend camera, not yet on a phone |
+| `stock` | Builds the stock Android 17 camera (Aperture) and gallery (Glimpse) from source, with our changes on top | Both build and open on a POCO M2 Pro. The camera now has a Pro button (ISO, shutter, EV, white, focus, light graph, focus peaking, zebra, frame rate, shutter angle, sound level): checked with a pretend camera, not yet on a phone |
 | `boot-animation` | Draws the dot "Os" start-up animation | Built, not tested on a phone |
 | `modules` | Packs the boot animation, theme, privacy defaults and all apps as Magisk modules | Built and checked against the files of crDroid 13.2, not run on a phone |
 | `design/screens` | The 34 screen designs | Design |

@@ -7,6 +7,12 @@
     <string name="pro_toggle">Pro</string>
     <string name="pro_toggle_description">Pro controls</string>
     <string name="pro_graph_description">Light graph</string>
+    <string name="pro_peaking">Peaking</string>
+    <string name="pro_zebra">Zebra</string>
+    <string name="pro_angle">Angle</string>
+    <string name="pro_fps">%1$d fps</string>
+    <string name="pro_fps_auto">Auto fps</string>
+    <string name="pro_meter_description">Sound level</string>
     <string name="pro_auto">Auto</string>
     <string name="pro_iso">ISO</string>
     <string name="pro_shutter">Shutter</string>
@@ -27,6 +33,18 @@
         <item name="android:background">@drawable/osmium_pro_cell</item>
         <item name="android:gravity">center</item>
         <item name="android:orientation">vertical</item>
+    </style>
+    <style name="Osmium.ProChip" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:background">@drawable/osmium_pro_pill</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingHorizontal">14dp</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
     <style name="Osmium.ProName" parent="">
         <item name="android:layout_width">wrap_content</item>
