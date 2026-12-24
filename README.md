@@ -68,7 +68,7 @@ sh apps/build.sh home                    # writes apps/out/OsmiumHome.apk
 sh apps/build.sh gallery
 sh apps/build.sh camera
 sh apps/build.sh themes
-(cd modules && python3 make.py)         # writes modules/out/*.zip
+(cd modules && python3 make.py)         # writes modules/out/*.zip; needs the signed stock camera in stock/out/OsmiumStockCamera.apk
 (cd demo && python3 build.py)           # rebuilds screens.js after a design change
 ```
 
