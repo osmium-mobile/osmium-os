@@ -6,10 +6,11 @@ A monochrome, privacy-first Android, built in modules. The apps and modules are 
 |---|---|---|
 | `apps/privacy` | Osmium Privacy: shows which apps can use the camera, microphone, location, SMS and more | Opens on a POCO M2 Pro with Android 12 |
 | `apps/home` | Osmium Home: dot clock, battery and year dots, smooth icons, app drawer, six themes | Built, its own tests pass on a POCO M2 Pro |
-| `apps/gallery` | Osmium Gallery: photos, albums, zoom, bin; removes the location when you share a photo | Built, its own tests pass on a POCO M2 Pro |
+| `apps/gallery` | Osmium Gallery: photos, albums, zoom, bin; removes the location when you share a photo or an MP4, MOV or 3GP video | Built; tests of version 1.0 pass on a POCO M2 Pro, those of 1.1 (videos, themed popups) on an Android 12 emulator |
 | `apps/camera` | Osmium Camera: simple screen for photo and video; Pro button for ISO, shutter, EV, white, focus and light graph; never saves a place | Built, its own tests pass on a POCO M2 Pro |
 | `apps/themes` | Osmium Themes: 16 themes such as Ink, Cyberpunk and Sakura, or make your own; colours Osmium apps, the wallpaper and, on Osmium OS, the whole system | Built, its own tests pass on a POCO M2 Pro; system colours not run yet |
 | `stock` | Builds the stock Android 17 camera (Aperture) and gallery (Glimpse) from source, with our changes on top | Both build and open on a POCO M2 Pro. The camera now has a Pro button (ISO, shutter, EV, white, focus, light graph, focus peaking, zebra, frame rate, shutter angle, sound level), tested on that phone except white, EV and focus by hand |
+| `stock/gallery` | Our changes to Glimpse: shared copies carry no location (same code as Osmium Gallery), the colours and popups of Osmium Themes, no internet permission | Builds; sharing, popups and themes checked on an Android 12 emulator |
 | `stock/calendar` | Osmium Calendar: the open-source calendar Etar 1.0.59 with the colours of Osmium Themes, dates in dots and themed widgets; no internet permission | Builds; month, week, day, agenda, events, reminders and widgets checked on an Android 12 emulator |
 | `boot-animation` | Draws the dot "Os" start-up animation | Built, not tested on a phone |
 | `modules` | Packs the boot animation, theme, privacy defaults and all apps as Magisk modules | Built and checked against the files of crDroid 13.2, not run on a phone |

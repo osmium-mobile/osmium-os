@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Osmium
+     SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <string name="osmium_share_working">Removing location…</string>
+    <string name="osmium_share_anyway">Share anyway</string>
+    <plurals name="osmium_share_left_out">
+        <item quantity="one">%d photo was left out: its location could not be removed</item>
+        <item quantity="other">%d photos were left out: their location could not be removed</item>
+    </plurals>
+    <plurals name="osmium_share_odd_title">
+        <item quantity="one">Share this video as it is?</item>
+        <item quantity="other">Share %d videos as they are?</item>
+    </plurals>
+    <plurals name="osmium_share_odd_message">
+        <item quantity="one">Hidden information could not be removed from a video: the kind of file is unusual, or the phone has too little free space. It may still show where it was recorded.</item>
+        <item quantity="other">Hidden information could not be removed from %d videos: the kind of file is unusual, or the phone has too little free space. They may still show where they were recorded.</item>
+    </plurals>
+</resources>

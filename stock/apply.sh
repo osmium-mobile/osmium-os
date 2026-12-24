@@ -16,3 +16,10 @@ if [ "$APP" = calendar ]; then
   F="$HERE/../apps/common/assets"; R=app/src/main/res/font
   cp "$F/doto.ttf" "$R/doto.ttf"; cp "$F/geist-regular.ttf" "$R/geist_regular.ttf"; cp "$F/geist-semibold.ttf" "$R/geist_semibold.ttf"
 fi
+# The gallery cleans shared copies and draws its popups with the same code as our own apps.
+if [ "$APP" = gallery ]; then
+  J=app/src/main/java/os/osmium; mkdir -p "$J/gallery" "$J/ui" app/src/main/assets
+  for f in Clean CleanVideo Copies ShareProvider; do cp "$HERE/../apps/gallery/src/os/osmium/gallery/$f.java" "$J/gallery/"; done
+  for f in Ask Look Skin; do cp "$HERE/../apps/common/src/os/osmium/ui/$f.java" "$J/ui/"; done
+  cp "$HERE/../apps/common/assets/geist-regular.ttf" "$HERE/../apps/common/assets/geist-semibold.ttf" app/src/main/assets/
+fi

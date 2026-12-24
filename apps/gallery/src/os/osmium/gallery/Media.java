@@ -5,8 +5,8 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.database.Cursor;
 import android.graphics.Bitmap;
-import android.graphics.ImageDecoder;
 import android.media.ExifInterface;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,12 +14,7 @@ import android.os.CancellationSignal;
 import android.provider.MediaStore;
 import android.util.Size;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -93,23 +88,19 @@ final class Media {
         }
     }
 
-    /** The whole picture, turned the right way up and no larger than max on its long side. */
-    static Bitmap picture(Context c, Uri u, final int max, final boolean editable) throws IOException {
-        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(), u), new ImageDecoder.OnHeaderDecodedListener() {
-            @Override public void onHeaderDecoded(ImageDecoder d, ImageDecoder.ImageInfo info, ImageDecoder.Source s) {
-                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
-                float k = Math.min(1f, max / (float) Math.max(w, h));
-                if (k < 1) d.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
-                if (editable) d.setAllocator(1); // ordinary memory, so it can be saved again
-            }
-        });
-    }
-
     /** True, false, or null when this phone will not say. */
     static Boolean hasPlace(Context c, Item i) {
-        if (i.video) return null;
         try {
             Uri full = (Uri) MediaStore.class.getMethod("setRequireOriginal", Uri.class).invoke(null, i.uri);
+            if (i.video) {
+                MediaMetadataRetriever r = new MediaMetadataRetriever();
+                try {
+                    r.setDataSource(c, full);
+                    return r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION) != null;
+                } finally {
+                    r.release();
+                }
+            }
             try (InputStream in = c.getContentResolver().openInputStream(full)) {
                 ExifInterface e = ExifInterface.class.getConstructor(InputStream.class).newInstance(in);
                 return e.getAttribute(ExifInterface.TAG_GPS_LATITUDE) != null;
@@ -117,56 +108,5 @@ final class Media {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    /** Writes a copy with no hidden information. Never falls back to the original. */
-    static File clean(Context c, Item i, String name) throws IOException {
-        File dir = ShareProvider.dir(c);
-        dir.mkdirs();
-        if ("image/gif".equals(i.mime)) { // GIF has no place for GPS; keep it moving
-            File f = new File(dir, name + ".gif");
-            write(f, read(c, i.uri));
-            return f;
-        }
-        if ("image/jpeg".equals(i.mime)) {
-            try {
-                byte[] out = Clean.jpeg(read(c, i.uri), 0);
-                File f = new File(dir, name + ".jpg");
-                write(f, out);
-                return f;
-            } catch (IOException unusual) {
-                // An odd file: draw it and save it fresh below, which also leaves everything hidden behind.
-            }
-        }
-        boolean png = "image/png".equals(i.mime);
-        Bitmap b = picture(c, i.uri, 8000, true);
-        File f = new File(dir, name + (png ? ".png" : ".jpg"));
-        try (OutputStream o = new FileOutputStream(f)) {
-            if (!b.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 95, o)) throw new IOException("Could not save");
-        } finally {
-            b.recycle();
-        }
-        return f;
-    }
-
-    private static byte[] read(Context c, Uri u) throws IOException {
-        try (InputStream in = c.getContentResolver().openInputStream(u)) {
-            if (in == null) throw new IOException("Could not open");
-            ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 20);
-            byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-            return out.toByteArray();
-        }
-    }
-
-    private static void write(File f, byte[] b) throws IOException {
-        try (OutputStream o = new FileOutputStream(f)) { o.write(b); }
-    }
-
-    /** Removes yesterday's shared copies. */
-    static void tidy(Context c) {
-        File[] old = ShareProvider.dir(c).listFiles();
-        if (old == null) return;
-        for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete();
     }
 }

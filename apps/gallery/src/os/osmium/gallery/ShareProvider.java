@@ -16,11 +16,11 @@ import java.io.FileNotFoundException;
 public final class ShareProvider extends ContentProvider {
     static File dir(Context c) { return new File(c.getCacheDir(), "share"); }
 
-    static Uri uri(File f) { return Uri.parse("content://os.osmium.gallery.share/" + f.getName()); }
+    public static Uri uri(Context c, File f) { return Uri.parse("content://" + c.getPackageName() + ".share/" + f.getName()); }
 
     private File file(Uri u) throws FileNotFoundException {
         String n = u.getLastPathSegment();
-        if (n == null || !n.matches("[a-zA-Z0-9_-]+\\.(jpg|png|gif)")) throw new FileNotFoundException();
+        if (n == null || !n.matches("[a-zA-Z0-9_-]+\\.(jpg|png|gif|mp4|mov|3gp)")) throw new FileNotFoundException();
         File f = new File(dir(getContext()), n);
         if (!f.isFile()) throw new FileNotFoundException();
         return f;
@@ -51,7 +51,8 @@ public final class ShareProvider extends ContentProvider {
 
     @Override public String getType(Uri u) {
         String n = String.valueOf(u.getLastPathSegment());
-        return n.endsWith(".png") ? "image/png" : n.endsWith(".gif") ? "image/gif" : "image/jpeg";
+        return n.endsWith(".png") ? "image/png" : n.endsWith(".gif") ? "image/gif"
+            : n.endsWith(".mp4") ? "video/mp4" : n.endsWith(".mov") ? "video/quicktime" : n.endsWith(".3gp") ? "video/3gpp" : "image/jpeg";
     }
 
     @Override public Uri insert(Uri u, ContentValues v) { return null; }

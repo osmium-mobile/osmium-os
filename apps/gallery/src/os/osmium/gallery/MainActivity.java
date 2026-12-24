@@ -1,13 +1,11 @@
 package os.osmium.gallery;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.app.RecoverableSecurityException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
@@ -50,6 +48,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import os.osmium.ui.Ask;
 import os.osmium.ui.Skin;
 
 import java.io.File;
@@ -114,7 +113,7 @@ public final class MainActivity extends Activity {
             tab = state.getInt("tab");
             album = state.getString("album");
         }
-        lists.execute(new Runnable() { @Override public void run() { Media.tidy(getApplicationContext()); } });
+        lists.execute(new Runnable() { @Override public void run() { Copies.tidy(getApplicationContext()); } });
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
@@ -561,7 +560,7 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 Bitmap b = null;
                 try {
-                    b = Media.picture(getApplicationContext(), u, 3000, false);
+                    b = Copies.picture(getApplicationContext(), u, 3000, false);
                 } catch (Exception e) {
                     Log.w("OsmiumGallery", "Could not open the picture", e);
                 }
@@ -610,7 +609,7 @@ public final class MainActivity extends Activity {
                     // Skip pictures that were swiped past before their turn came.
                     if (!near(it.id)) return;
                     try {
-                        final Bitmap b = Media.picture(getApplicationContext(), it.uri, 3000, false);
+                        final Bitmap b = Copies.picture(getApplicationContext(), it.uri, 3000, false);
                         ui.post(new Runnable() {
                             @Override public void run() {
                                 if (viewer == null || outside != null) return;
@@ -667,18 +666,16 @@ public final class MainActivity extends Activity {
                 ui.post(new Runnable() {
                     @Override public void run() {
                         if (isDestroyed()) return;
+                        String kind = i.video ? "video" : "photo";
                         String s = i.name + "\n" + i.album + "\n" + (i.w > 0 ? i.w + " × " + i.h + ", " : "") + Formatter.formatFileSize(MainActivity.this, i.size)
-                            + "\n\n" + (i.video ? "Videos can hold a location too. This app cannot remove it from videos yet."
-                            : place == null ? "Could not check whether a location is saved in this photo. It is removed when you share."
-                            : place ? "This photo has the place it was taken saved inside. It is removed when you share."
-                            : "No location is saved in this photo.");
-                        AlertDialog.Builder b = new AlertDialog.Builder(MainActivity.this).setTitle("Details").setMessage(s).setPositiveButton("Close", null);
-                        if (!i.video) b.setNeutralButton("Share original", new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface d, int w) {
-                                send(new ArrayList<Uri>(Collections.singletonList(i.uri)), i.mime);
+                            + "\n\n" + (place == null ? "Could not check whether a location is saved in this " + kind + ". It is removed when you share."
+                            : place ? "This " + kind + " has the place it was taken saved inside. It is removed when you share."
+                            : "No location is saved in this " + kind + ".");
+                        Ask.show(MainActivity.this, "Details", s, new String[]{"Share original", "Close"}, new Ask.Pick() {
+                            @Override public void pick(int which) {
+                                if (which == 0) send(new ArrayList<Uri>(Collections.singletonList(i.uri)), i.mime);
                             }
                         });
-                        b.show();
                     }
                 });
             }
@@ -688,55 +685,55 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- share and delete
 
     private void share(final List<Media.Item> items) {
-        for (Media.Item i : items) {
-            if (!i.video) continue;
-            new AlertDialog.Builder(this).setTitle("Share video?")
-                .setMessage("Location is removed from photos, but not from videos yet. The video may still show where it was recorded.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Share", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { prepare(items); }
-                }).show();
-            return;
-        }
-        prepare(items);
-    }
-
-    private void prepare(final List<Media.Item> items) {
         if (busy) return;
         busy = true;
-        if (items.size() > 3) toast("Removing location…");
+        boolean slow = items.size() > 3;
+        for (Media.Item i : items) slow |= i.video && i.size > 60 << 20;
+        if (slow) toast("Removing location…");
         final int run = ++sharing;
         lists.execute(new Runnable() {
             @Override public void run() {
-                final ArrayList<Uri> out = new ArrayList<Uri>();
+                Copies.tidy(getApplicationContext());
+                final ArrayList<Uri> clean = new ArrayList<Uri>(), all = new ArrayList<Uri>(); // all: with the videos that could not be cleaned
                 boolean photos = false, videos = false;
-                int failed = 0;
+                int failed = 0, odd = 0;
                 long stamp = System.currentTimeMillis();
                 for (int n = 0; n < items.size(); n++) {
                     Media.Item i = items.get(n);
-                    if (i.video) {
-                        out.add(i.uri);
-                        videos = true;
-                        continue;
-                    }
                     try {
-                        File f = Media.clean(getApplicationContext(), i, "photo_" + Long.toString(stamp % 100000000L, 36) + "_" + (n + 1));
-                        out.add(ShareProvider.uri(f));
-                        photos = true;
+                        File f = Copies.clean(getApplicationContext(), i.uri, i.mime, i.video, (i.video ? "video_" : "photo_") + Long.toString(stamp % 100000000L, 36) + "_" + (n + 1));
+                        clean.add(ShareProvider.uri(getApplicationContext(), f));
+                        all.add(ShareProvider.uri(getApplicationContext(), f));
                     } catch (Exception | OutOfMemoryError e) {
                         Log.w("OsmiumGallery", "Could not clean " + i.uri, e);
-                        failed++;
+                        if (!i.video) {
+                            failed++;
+                            continue;
+                        }
+                        odd++;
+                        all.add(i.uri);
                     }
+                    if (i.video) videos = true;
+                    else photos = true;
                 }
                 final String type = photos && videos ? "*/*" : videos ? "video/*" : "image/*";
-                final int bad = failed;
+                final int bad = failed, unsure = odd;
                 ui.post(new Runnable() {
                     @Override public void run() {
                         busy = false;
-                        if (isDestroyed() || run != sharing) return;
+                        if (isFinishing() || isDestroyed() || run != sharing) return;
                         // A photo that could not be cleaned is left out, never sent with its location.
                         if (bad > 0) toast(bad == 1 ? "1 photo was left out: its location could not be removed" : bad + " photos were left out: their location could not be removed");
-                        if (!out.isEmpty()) send(out, type);
+                        if (unsure == 0) {
+                            if (!clean.isEmpty()) send(clean, type);
+                            return;
+                        }
+                        Ask.show(MainActivity.this, unsure == 1 ? "Share this video as it is?" : "Share " + unsure + " videos as they are?",
+                            "Hidden information could not be removed from " + (unsure == 1 ? "a video" : unsure + " videos") + ": the kind of file is unusual, or the phone has too little free space. "
+                            + (unsure == 1 ? "It" : "They") + " may still show where " + (unsure == 1 ? "it was" : "they were") + " recorded.",
+                            new String[]{"Cancel", "Share anyway"}, new Ask.Pick() {
+                                @Override public void pick(int which) { if (which == 1) send(all, type); }
+                            });
                     }
                 });
             }
@@ -773,12 +770,10 @@ public final class MainActivity extends Activity {
             }
             return;
         }
-        new AlertDialog.Builder(this).setTitle(items.size() == 1 ? "Delete this for good?" : "Delete " + items.size() + " for good?")
-            .setMessage("This cannot be undone.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int w) { deleteOld(items, 0); }
-            }).show();
+        Ask.show(this, items.size() == 1 ? "Delete this for good?" : "Delete " + items.size() + " for good?", "This cannot be undone.",
+            new String[]{"Cancel", "Delete"}, new Ask.Pick() {
+                @Override public void pick(int which) { if (which == 1) deleteOld(items, 0); }
+            });
     }
 
     /** Android 10 asks about each photo that another app saved, one at a time. */

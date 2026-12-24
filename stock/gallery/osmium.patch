@@ -1,0 +1,258 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index ba3fd18..e1ce59a 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -8,7 +8,6 @@
+     package="org.lineageos.glimpse">
+ 
+     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+-    <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission
+         android:name="android.permission.MANAGE_MEDIA"
+         tools:ignore="ProtectedPermissions" />
+@@ -19,6 +18,18 @@
+     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+ 
++    <!-- Osmium: no INTERNET permission. Photos cannot leave through this app unless you share them. -->
++    <!-- A library asks for it; this takes it out again. -->
++    <uses-permission
++        android:name="android.permission.INTERNET"
++        tools:node="remove" />
++
++    <!-- Osmium: the theme comes from these apps -->
++    <queries>
++        <package android:name="os.osmium.home" />
++        <package android:name="os.osmium.themes" />
++    </queries>
++
+     <application
+         android:name=".GlimpseApplication"
+         android:appCategory="image"
+@@ -73,9 +84,6 @@
+ 
+                 <data android:scheme="content" />
+                 <data android:scheme="file" />
+-                <data android:scheme="http" />
+-                <data android:scheme="https" />
+-                <data android:scheme="rtsp" />
+             </intent-filter>
+ 
+         </activity>
+@@ -131,6 +139,13 @@
+             android:label="@string/title_activity_settings"
+             android:theme="@style/Theme.SettingsLib" />
+ 
++        <!-- Osmium: hands over the clean copies -->
++        <provider
++            android:name="os.osmium.gallery.ShareProvider"
++            android:authorities="${applicationId}.share"
++            android:exported="false"
++            android:grantUriPermissions="true" />
++
+     </application>
+ 
+ </manifest>
+diff --git a/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt b/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt
+index 6ec663f..e003951 100644
+--- a/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt
++++ b/app/src/main/java/org/lineageos/glimpse/GlimpseApplication.kt
+@@ -6,7 +6,6 @@
+ package org.lineageos.glimpse
+ 
+ import android.app.Application
+-import com.google.android.material.color.DynamicColors
+ import org.lineageos.glimpse.repository.MediaRepository
+ 
+ class GlimpseApplication : Application() {
+@@ -15,7 +14,7 @@ class GlimpseApplication : Application() {
+     override fun onCreate() {
+         super.onCreate()
+ 
+-        // Observe dynamic colors changes
+-        DynamicColors.applyToActivitiesIfAvailable(this)
++        // Osmium: the colours of Osmium Themes instead of Android's own palette
++        os.osmium.gallery.Osmium.watch(this)
+     }
+ }
+diff --git a/app/src/main/java/org/lineageos/glimpse/SetWallpaperActivity.kt b/app/src/main/java/org/lineageos/glimpse/SetWallpaperActivity.kt
+index 87d6728..39dc801 100644
+--- a/app/src/main/java/org/lineageos/glimpse/SetWallpaperActivity.kt
++++ b/app/src/main/java/org/lineageos/glimpse/SetWallpaperActivity.kt
+@@ -93,6 +93,7 @@ class SetWallpaperActivity : AppCompatActivity(R.layout.activity_set_wallpaper)
+         // Set wallpaper
+         setWallpaperButton.setOnClickListener {
+             MaterialAlertDialogBuilder(this, R.style.Theme_Glimpse_SetWallpaperDialog)
++                .setBackground(os.osmium.gallery.Osmium.sheet(this))
+                 .setTitle(R.string.set_wallpaper_dialog_title)
+                 .setItems(R.array.set_wallpaper_items) { _, which ->
+                     val flags = positionToFlag[which]
+diff --git a/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt b/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
+index 14ec576..059149b 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ViewActivity.kt
+@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.collectLatest
+ import kotlinx.coroutines.launch
+ import org.lineageos.glimpse.datasources.MediaError
+ import org.lineageos.glimpse.ext.buildEditIntent
+-import org.lineageos.glimpse.ext.buildShareIntent
+ import org.lineageos.glimpse.ext.buildUseAsIntent
+ import org.lineageos.glimpse.ext.createDeleteRequest
+ import org.lineageos.glimpse.ext.createFavoriteRequest
+@@ -267,12 +266,7 @@ class ViewActivity : AppCompatActivity(R.layout.activity_view) {
+         shareButton.setOnClickListener {
+             viewModel.displayedMedia.value?.let {
+                 dismissKeyguardAndRun {
+-                    startActivity(
+-                        Intent.createChooser(
+-                            buildShareIntent(it),
+-                            null
+-                        )
+-                    )
++                    os.osmium.gallery.Sharing.start(this, it)
+                 }
+             }
+         }
+diff --git a/app/src/main/java/org/lineageos/glimpse/ext/Intent.kt b/app/src/main/java/org/lineageos/glimpse/ext/Intent.kt
+index db5e1dd..55802fa 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ext/Intent.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ext/Intent.kt
+@@ -7,34 +7,6 @@ package org.lineageos.glimpse.ext
+ 
+ import android.content.Intent
+ import org.lineageos.glimpse.models.Media
+-import org.lineageos.glimpse.models.MediaType
+-
+-fun buildShareIntent(vararg medias: Media) = Intent().apply {
+-    assert(medias.isNotEmpty()) { "No media" }
+-
+-    if (medias.size == 1) {
+-        action = Intent.ACTION_SEND
+-        medias[0].let {
+-            putExtra(Intent.EXTRA_STREAM, it.uri)
+-            type = it.mimeType
+-        }
+-    } else {
+-        action = Intent.ACTION_SEND_MULTIPLE
+-        putParcelableArrayListExtra(
+-            Intent.EXTRA_STREAM,
+-            medias.map { it.uri }.toCollection(ArrayList())
+-        )
+-        type = when {
+-            medias.all { it.mediaType == MediaType.IMAGE } -> "image/*"
+-            medias.all { it.mediaType == MediaType.VIDEO } -> "video/*"
+-            else -> {
+-                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+-                "*/*"
+-            }
+-        }
+-    }
+-    flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+-}
+ 
+ fun buildEditIntent(media: Media) = Intent().apply {
+     action = Intent.ACTION_EDIT
+diff --git a/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt b/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt
+index 9552773..649bee5 100644
+--- a/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt
++++ b/app/src/main/java/org/lineageos/glimpse/fragments/AlbumFragment.kt
+@@ -50,7 +50,6 @@ import kotlinx.coroutines.launch
+ import org.lineageos.glimpse.R
+ import org.lineageos.glimpse.ViewActivity
+ import org.lineageos.glimpse.datasources.MediaError
+-import org.lineageos.glimpse.ext.buildShareIntent
+ import org.lineageos.glimpse.ext.createDeleteRequest
+ import org.lineageos.glimpse.ext.createTrashRequest
+ import org.lineageos.glimpse.ext.getParcelable
+@@ -167,7 +166,7 @@ class AlbumFragment : Fragment(R.layout.fragment_album) {
+                     }
+ 
+                     R.id.share -> {
+-                        requireActivity().startActivity(buildShareIntent(*selection))
++                        os.osmium.gallery.Sharing.start(requireActivity(), *selection)
+ 
+                         true
+                     }
+diff --git a/app/src/main/java/org/lineageos/glimpse/ui/dialogs/MediaInfoBottomSheetDialog.kt b/app/src/main/java/org/lineageos/glimpse/ui/dialogs/MediaInfoBottomSheetDialog.kt
+index 33fda48..a6c3c8b 100644
+--- a/app/src/main/java/org/lineageos/glimpse/ui/dialogs/MediaInfoBottomSheetDialog.kt
++++ b/app/src/main/java/org/lineageos/glimpse/ui/dialogs/MediaInfoBottomSheetDialog.kt
+@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
+ import androidx.core.content.res.ResourcesCompat
+ import androidx.core.view.ViewCompat
+ import androidx.core.view.WindowInsetsCompat
++import androidx.core.view.doOnNextLayout
+ import androidx.core.view.isVisible
+ import androidx.core.view.updateLayoutParams
+ import androidx.exifinterface.media.ExifInterface
+@@ -81,6 +82,10 @@ class MediaInfoBottomSheetDialog(
+ 
+     init {
+         setContentView(R.layout.media_info_bottom_sheet_dialog)
++        // Osmium: after the first layout, because the sheet puts on its own background there
++        findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let {
++            it.doOnNextLayout { _ -> it.background = os.osmium.gallery.Osmium.bottomSheet(context) }
++        }
+ 
+         ViewCompat.setOnApplyWindowInsetsListener(contentView) { _, windowInsets ->
+             val insets = windowInsets.getInsets(
+@@ -209,6 +214,8 @@ class MediaInfoBottomSheetDialog(
+                     locationInfoListItem.supportingText = latLongString
+                 } else {
+                     locationInfoListItem.headlineText = latLongString
++                    // Osmium: the layout holds an example place, which must not show
++                    locationInfoListItem.supportingText = null
+                 }
+ 
+                 locationInfoListItem.isVisible = true
+diff --git a/app/src/main/java/org/lineageos/glimpse/utils/MediaDialogsUtils.kt b/app/src/main/java/org/lineageos/glimpse/utils/MediaDialogsUtils.kt
+index 13f5579..d86c52d 100644
+--- a/app/src/main/java/org/lineageos/glimpse/utils/MediaDialogsUtils.kt
++++ b/app/src/main/java/org/lineageos/glimpse/utils/MediaDialogsUtils.kt
+@@ -9,7 +9,6 @@ import android.content.Context
+ import android.view.View
+ import androidx.annotation.PluralsRes
+ import androidx.annotation.StringRes
+-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+ import com.google.android.material.snackbar.Snackbar
+ import org.lineageos.glimpse.R
+ 
+@@ -23,19 +22,12 @@ object MediaDialogsUtils {
+     ) {
+         val count = uris.size
+ 
+-        MaterialAlertDialogBuilder(context)
+-            .setTitle(titleStringRes)
+-            .setMessage(
+-                context.resources.getQuantityString(
+-                    confirmMessagePluralsRes, count, count
+-                )
+-            ).setPositiveButton(android.R.string.ok) { _, _ ->
+-                onPositiveCallback(uris)
+-            }
+-            .setNegativeButton(android.R.string.cancel) { _, _ ->
+-                // Do nothing
+-            }
+-            .show()
++        os.osmium.ui.Ask.show(
++            os.osmium.gallery.Osmium.activity(context),
++            context.getString(titleStringRes),
++            context.resources.getQuantityString(confirmMessagePluralsRes, count, count),
++            arrayOf(context.getString(android.R.string.cancel), context.getString(android.R.string.ok)),
++        ) { if (it == 1) onPositiveCallback(uris) }
+     }
+ 
+     private fun showResultSnackbar(
+diff --git a/app/src/main/java/org/lineageos/glimpse/utils/PermissionsUtils.kt b/app/src/main/java/org/lineageos/glimpse/utils/PermissionsUtils.kt
+index 0ff8ca9..83d4331 100644
+--- a/app/src/main/java/org/lineageos/glimpse/utils/PermissionsUtils.kt
++++ b/app/src/main/java/org/lineageos/glimpse/utils/PermissionsUtils.kt
+@@ -53,7 +53,7 @@ object PermissionsUtils {
+             return
+         }
+ 
+-        MaterialAlertDialogBuilder(context).setTitle(R.string.manage_media_permission_title)
++        MaterialAlertDialogBuilder(context).setBackground(os.osmium.gallery.Osmium.sheet(context)).setTitle(R.string.manage_media_permission_title)
+             .setMessage(R.string.manage_media_permission_message)
+             .setPositiveButton(android.R.string.ok) { _, _ ->
+                 // If the user already opted this app for media management elsewhere (e.g. Settings)

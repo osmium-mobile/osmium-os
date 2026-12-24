@@ -11,7 +11,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.List;
 
-/** Uses the made-up pictures called osmtest_*.jpg; never opens anyone's own photos. */
+/** Uses the made-up pictures and the video called osmtest_*; never opens anyone's own photos. */
 public final class Tests extends Base {
     private View tile(int n) { return kind(root(), "Tile", new int[]{n}); }
     private Viewer viewer() { return (Viewer) kind(root(), "Viewer", new int[]{0}); }
@@ -23,7 +23,7 @@ public final class Tests extends Base {
         note(all.size() + " items listed in " + (System.currentTimeMillis() - t) + " ms");
         Media.Item found = null;
         int first = -1;
-        for (int i = 0; i < all.size(); i++) if (all.get(i).name.startsWith("osmtest_")) {
+        for (int i = 0; i < all.size(); i++) if (all.get(i).name.startsWith("osmtest_") && !all.get(i).video) {
             if (first < 0) first = i;
             found = all.get(i);
         }
@@ -31,8 +31,8 @@ public final class Tests extends Base {
         check("test photos are listed", new Check() { @Override public boolean ok() { return it != null; } });
         final Boolean place = Media.hasPlace(c, it);
         check("a saved location is noticed", new Check() { @Override public boolean ok() { return Boolean.TRUE.equals(place); } });
-        final File clean = Media.clean(c, it, "test_1");
-        final Uri shared = ShareProvider.uri(clean);
+        final File clean = Copies.clean(c, it.uri, it.mime, false, "test_1");
+        final Uri shared = ShareProvider.uri(c, clean);
         final ExifInterface e;
         try (InputStream in = c.getContentResolver().openInputStream(shared)) {
             e = ExifInterface.class.getConstructor(InputStream.class).newInstance(in);
@@ -40,8 +40,19 @@ public final class Tests extends Base {
         check("the shared copy has no location", new Check() { @Override public boolean ok() {
             return e.getAttribute(ExifInterface.TAG_GPS_LATITUDE) == null && e.getAttribute(ExifInterface.TAG_MAKE) == null; } });
         check("the shared copy is still the same picture", new Check() { @Override public boolean ok() throws Exception {
-            android.graphics.Bitmap a = Media.picture(c, it.uri, 400, true), b = Media.picture(c, shared, 400, true);
+            android.graphics.Bitmap a = Copies.picture(c, it.uri, 400, true), b = Copies.picture(c, shared, 400, true);
             return a.sameAs(b); } });
+        Media.Item film = null;
+        for (Media.Item i : all) if (i.name.startsWith("osmtest_") && i.name.endsWith(".mp4")) film = i;
+        final Media.Item v1 = film;
+        check("a test video is listed", new Check() { @Override public boolean ok() { return v1 != null; } });
+        check("a location in a video is noticed", new Check() { @Override public boolean ok() { return Boolean.TRUE.equals(Media.hasPlace(c, v1)); } });
+        final File film2 = Copies.clean(c, v1.uri, v1.mime, true, "test_2");
+        final android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        r.setDataSource(film2.getPath());
+        check("the shared video has no location and still plays as long", new Check() { @Override public boolean ok() {
+            return r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION) == null && r.getFrameAtTime(0) != null
+                && Math.abs(Long.parseLong(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)) - v1.length) < 50; } });
         check("other apps cannot reach other files", new Check() { @Override public boolean ok() {
             try { c.getContentResolver().openInputStream(Uri.parse("content://os.osmium.gallery.share/..%2F..%2Fshared_prefs%2Fx.jpg")); return false; }
             catch (Exception x) { return true; } } });
