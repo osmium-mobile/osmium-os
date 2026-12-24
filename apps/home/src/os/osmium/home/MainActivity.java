@@ -664,7 +664,9 @@ public final class MainActivity extends Activity {
                     if (i != null) startActivity(i);
                 }
             });
-            v.addView(open, top(8));
+            LinearLayout.LayoutParams tall = top(8);
+            tall.height = dp(56);
+            v.addView(open, tall);
         }
         for (int i = 0; i < Skin.ALL.length && !fromThemes; i++) {
             if (i % 3 == 0) {
