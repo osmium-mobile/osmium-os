@@ -788,6 +788,7 @@ public final class MainActivity extends Activity {
         grid.setClipToPadding(false);
         grid.setClipChildren(false);
         grid.setVerticalScrollBarEnabled(false);
+        grid.setOverScrollMode(View.OVER_SCROLL_NEVER); // stretching the whole list at its end takes longer than a frame
         grid.setSelector(new ColorDrawable(0));
         adapter = new AppAdapter();
         grid.setAdapter(adapter);
@@ -813,7 +814,12 @@ public final class MainActivity extends Activity {
         @Override public Object getItem(int i) { return shown.get(i); }
         @Override public long getItemId(int i) { return i; }
         @Override public View getView(int i, View old, ViewGroup parent) {
-            View c = old == null ? cell() : old;
+            View c = old;
+            if (c == null) {
+                c = cell();
+                // The soft shadow behind a name is slow to draw. Kept as a small picture, it is drawn once and then only moved.
+                ((ViewGroup) c).getChildAt(1).setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            }
             bind(c, shown.get(i));
             return c;
         }
