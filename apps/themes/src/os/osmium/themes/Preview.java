@@ -56,7 +56,10 @@ final class Preview extends View {
         p.setTextSize(27 * u);
         p.setColor(s.fg);
         float y = 31 * u;
-        c.drawText("12:45", 7 * u, y, p);
+        float one = p.measureText("1");
+        c.drawText("12", 7 * u, y, p);
+        c.drawText(":", 7 * u + 2 * one, y - Look.COLON * p.getTextSize(), p);
+        c.drawText("45", 7 * u + 3 * one, y, p);
         p.setTypeface(bold);
         p.setTextSize(5.2f * u);
         p.setColor(s.mute);

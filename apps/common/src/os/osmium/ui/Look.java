@@ -30,6 +30,9 @@ public final class Look {
     public static final String[] SURFACES = {"Solid", "Glass", "Outline"}, TOUCHES = {"Ripple", "Bounce", "Glow", "None"};
     public static final int SOLID = 0, GLASS = 1, OUTLINE = 2, RIPPLE = 0, BOUNCE = 1, GLOW = 2, NONE = 3;
 
+    /** The dot font draws its colon one dot too low beside numbers. This much of the text size lifts it to the middle. */
+    public static final float COLON = .1f;
+
     public final int surface, touch;
     public final boolean buzz;
 
@@ -48,6 +51,18 @@ public final class Look {
                 return new Look(q.getInt(q.getColumnIndex("surface")), q.getInt(q.getColumnIndex("touch")), q.getInt(q.getColumnIndex("buzz")) == 1);
         } catch (RuntimeException notThere) { /* fall through */ }
         return new Look(SOLID, RIPPLE, false);
+    }
+
+    /** Whether the wallpaper on the phone right now is the one Osmium Themes drew for its theme. */
+    public static boolean ownPaper(Context c) {
+        try (Cursor q = c.getContentResolver().query(Skin.THEMES, null, null, null, null)) {
+            if (q == null || !q.moveToFirst() || q.getColumnIndex("paper") < 0) return false;
+            int drawn = q.getInt(q.getColumnIndex("paper"));
+            Object now = android.app.WallpaperManager.class.getMethod("getWallpaperId", int.class).invoke(android.app.WallpaperManager.getInstance(c), 1);
+            return drawn > 0 && now.equals(drawn);
+        } catch (Exception notThere) {
+            return false;
+        }
     }
 
     // ---------------------------------------------------------------- surfaces

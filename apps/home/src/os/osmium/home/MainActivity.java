@@ -84,7 +84,6 @@ public final class MainActivity extends Activity {
     static final class App {
         ComponentName cn;
         String label;
-        Drawable raw;
         Bitmap icon;
     }
 
@@ -146,11 +145,13 @@ public final class MainActivity extends Activity {
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
         registerReceiver(ticks, f);
+        watchWallpaper(true);
         refresh();
     }
 
     @Override protected void onStop() {
         unregisterReceiver(ticks);
+        watchWallpaper(false);
         super.onStop();
     }
 
@@ -236,8 +237,7 @@ public final class MainActivity extends Activity {
                         App a = new App();
                         a.cn = info.getComponentName();
                         a.label = String.valueOf(info.getLabel());
-                        a.raw = info.getIcon(0);
-                        a.icon = icon(a, size, shape, themed, s, l);
+                        a.icon = icon(info, size, shape, themed, s, l);
                         found.add(a);
                     }
                 } catch (RuntimeException e) {
@@ -270,7 +270,14 @@ public final class MainActivity extends Activity {
         worker.execute(new Runnable() {
             @Override public void run() {
                 final Bitmap[] fresh = new Bitmap[list.size()];
-                for (int i = 0; i < fresh.length; i++) fresh[i] = icon(list.get(i), size, shape, themed, s, l);
+                try {
+                    List<LauncherActivityInfo> all = launcherApps.getActivityList(null, Process.myUserHandle());
+                    for (int i = 0; i < fresh.length; i++) for (LauncherActivityInfo info : all)
+                        if (info.getComponentName().equals(list.get(i).cn)) fresh[i] = icon(info, size, shape, themed, s, l);
+                } catch (RuntimeException e) {
+                    Log.e("OsmiumHome", "Could not redraw icons", e);
+                    return;
+                }
                 ui.post(new Runnable() {
                     @Override public void run() {
                         if (isDestroyed() || run != styleRun) return;
@@ -283,14 +290,29 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** One broken icon must never take the home screen down. */
-    private static Bitmap icon(App a, int size, int shape, boolean themed, Skin s, Look l) {
+    /** One broken icon must never take the home screen down. The original is not kept: 40 of them take more memory than the rest of this app. */
+    private static Bitmap icon(LauncherActivityInfo a, int size, int shape, boolean themed, Skin s, Look l) {
         try {
-            return Icons.render(a.raw, size, shape, themed, s, l);
+            return Icons.render(a.getIcon(0), size, shape, themed, s, l);
         } catch (RuntimeException e) {
-            Log.w("OsmiumHome", "Icon failed: " + a.cn, e);
+            Log.w("OsmiumHome", "Icon failed: " + a.getComponentName(), e);
             return null;
         }
+    }
+
+    /** Whichever clock app this phone uses for alarms. */
+    App clockApp() {
+        ResolveInfo r = getPackageManager().resolveActivity(new Intent("android.intent.action.SHOW_ALARMS"), 0);
+        String p = r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
+        for (App a : apps) if (a.cn.getPackageName().equals(p)) return a;
+        for (App a : apps) if (a.cn.getPackageName().contains("deskclock")) return a;
+        return null;
+    }
+
+    private void openClock() {
+        App a = clockApp();
+        if (a != null) open(a);
+        else Toast.makeText(this, "No clock app found", Toast.LENGTH_SHORT).show();
     }
 
     private void open(App a) {
@@ -464,10 +486,31 @@ public final class MainActivity extends Activity {
         drawer.setBackgroundColor(veiled(wallpaper() ? Math.max(.72f, veil) : 1));
     }
 
+    private Object wallpaperWatch;
+
+    /** A new wallpaper can arrive a moment after its theme, and needs its own veil. */
+    private void watchWallpaper(boolean on) {
+        try { // newer than the Android version this is compiled against
+            Class<?> heard = Class.forName("android.app.WallpaperManager$OnColorsChangedListener");
+            android.app.WallpaperManager m = android.app.WallpaperManager.getInstance(this);
+            if (wallpaperWatch == null) wallpaperWatch = java.lang.reflect.Proxy.newProxyInstance(heard.getClassLoader(), new Class<?>[]{heard}, new java.lang.reflect.InvocationHandler() {
+                @Override public Object invoke(Object p, java.lang.reflect.Method c, Object[] a) {
+                    if (c.getName().equals("onColorsChanged") && !isDestroyed()) backdrop();
+                    if (c.getName().equals("hashCode")) return System.identityHashCode(p);
+                    if (c.getName().equals("equals")) return p == a[0];
+                    return c.getName().equals("toString") ? "wallpaper watch" : null;
+                }
+            });
+            if (on) m.getClass().getMethod("addOnColorsChangedListener", heard, Handler.class).invoke(m, wallpaperWatch, ui);
+            else m.getClass().getMethod("removeOnColorsChangedListener", heard).invoke(m, wallpaperWatch);
+        } catch (Exception notThere) { /* the veil is set again at the next visit */ }
+    }
+
     private int veiled(float much) { return skin.bg & 0xFFFFFF | Math.round(255 * much) << 24; }
 
     /** As thin as the wallpaper's main colour allows. */
     private float veil() {
+        if (Look.ownPaper(this)) return .2f; // drawn from these very colours
         int main;
         try { // newer than the Android version this is compiled against
             Object colours = android.app.WallpaperManager.class.getMethod("getWallpaperColors", int.class).invoke(android.app.WallpaperManager.getInstance(this), 1);
@@ -496,12 +539,18 @@ public final class MainActivity extends Activity {
         clock = label("", dot, 104, skin.fg);
         clock.setLetterSpacing(-0.03f);
         clock.setMaxLines(1);
-        v.addView(clock);
+        View.OnClickListener toClock = new View.OnClickListener() {
+            @Override public void onClick(View x) { openClock(); }
+        };
+        clock.setOnClickListener(toClock);
+        look.feel(clock, null, skin.fg, skin.accent, 0, getResources().getDisplayMetrics().density);
+        v.addView(clock, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout line = row();
         date = label("", text, 15, skin.mute);
         alarm = label("", text, 15, skin.mute);
         alarm.setGravity(Gravity.END);
+        alarm.setOnClickListener(toClock);
         line.addView(date, new LinearLayout.LayoutParams(0, -2, 1));
         line.addView(alarm, new LinearLayout.LayoutParams(-2, -2));
         v.addView(line, top(4));
@@ -890,11 +939,21 @@ public final class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- live values
 
+    static CharSequence time(CharSequence t) {
+        android.text.SpannableString s = new android.text.SpannableString(t);
+        int at = TextUtils.indexOf(t, ':');
+        if (at >= 0) s.setSpan(new android.text.style.MetricAffectingSpan() {
+            @Override public void updateMeasureState(android.text.TextPaint p) { }
+            @Override public void updateDrawState(android.text.TextPaint p) { p.baselineShift -= Math.round(p.getTextSize() * Look.COLON); }
+        }, at, at + 1, 0);
+        return s;
+    }
+
     private void refresh() {
         if (clock == null) return;
         Date now = new Date();
         boolean h24 = DateFormat.is24HourFormat(this);
-        clock.setText(DateFormat.format(h24 ? "HH:mm" : "h:mm", now));
+        clock.setText(time(DateFormat.format(h24 ? "HH:mm" : "h:mm", now)));
         date.setText(DateFormat.format("EEEE d MMMM", now));
 
         AlarmManager.AlarmClockInfo next = ((AlarmManager) getSystemService(ALARM_SERVICE)).getNextAlarmClock();

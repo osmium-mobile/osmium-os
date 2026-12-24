@@ -18,7 +18,7 @@ public final class Current extends ContentProvider {
         MatrixCursor c = new MatrixCursor(Skin.COLUMNS, 1);
         Skin k = Store.chosen(getContext());
         os.osmium.ui.Look l = Store.look(getContext());
-        if (k != null) c.addRow(new Object[]{k.name, k.bg, k.card, k.fg, k.mute, k.dim, k.accent, k.second, k.light ? 1 : 0, l.surface, l.touch, l.buzz ? 1 : 0});
+        if (k != null) c.addRow(new Object[]{k.name, k.bg, k.card, k.fg, k.mute, k.dim, k.accent, k.second, k.light ? 1 : 0, l.surface, l.touch, l.buzz ? 1 : 0, Store.prefs(getContext()).getInt("paper", 0)});
         return c;
     }
 

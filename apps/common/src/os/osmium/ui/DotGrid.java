@@ -50,9 +50,10 @@ public final class DotGrid extends View {
         float pitch = Math.min(w / cols, h / rows);
         float r = pitch * 0.36f;
         float top = h - rows * pitch;
+        float wide = Math.min(w / cols, pitch * 1.25f), left = (w - cols * wide) / 2; // edge to edge, or centred
         for (int i = 0; i < total; i++) {
             paint.setColor(i < filled ? on : off);
-            canvas.drawCircle((i % cols + 0.5f) * pitch, top + (i / cols + 0.5f) * pitch, r, paint);
+            canvas.drawCircle(left + (i % cols + 0.5f) * wide, top + (i / cols + 0.5f) * pitch, r, paint);
         }
     }
 }

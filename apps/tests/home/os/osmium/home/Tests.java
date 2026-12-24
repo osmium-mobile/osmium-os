@@ -51,6 +51,9 @@ public final class Tests extends Base {
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });
         }
         final MainActivity me = (MainActivity) app;
+        check("the clock knows its app" + (me.clockApp() == null ? "" : ", " + me.clockApp().cn.getPackageName()), new Check() { @Override public boolean ok() {
+            View clock = (View) ((android.view.ViewGroup) ((View) text("Search apps").getParent()).getParent()).getChildAt(0);
+            return me.clockApp() != null && clock.isClickable(); } });
         for (int k = 1; k < 3; k++) {
             final Look l = new Look(k, k == 1 ? Look.BOUNCE : Look.GLOW, false);
             ui(new Act() { @Override public void run() { me.wear(l); } });
@@ -79,10 +82,16 @@ public final class Tests extends Base {
         touch(text("Customise"));
         check("customise opens", new Check() { @Override public boolean ok() { return text(chosen == null ? "Paper" : "Open Osmium Themes") != null; } });
         final android.graphics.Bitmap now = shot("customise");
+        final View[] face = new View[1];
         if (chosen != null) check("it wears the chosen theme, " + chosen.name, new Check() { @Override public boolean ok() {
             return now.getPixel(4, now.getHeight() / 2) == chosen.bg && now.getPixel(4, now.getHeight() - 4) == chosen.bg; } });
         if (chosen != null) {
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });
+            ui(new Act() { @Override public void run() { face[0] = ((android.view.ViewGroup) ((View) text("Search apps").getParent()).getParent()).getChildAt(0); } });
+            screen("clock");
+            touch(face[0]);
+            check("a tap on the time opens the clock app", new Check() { @Override public boolean ok() { return !app.hasWindowFocus(); } });
+            getUiAutomation().executeShellCommand("am start -a android.intent.action.MAIN -c android.intent.category.HOME").close();
             return;
         }
         ui(new Act() { @Override public void run() { ((View) text("Paper").getParent()).performClick(); } });

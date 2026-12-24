@@ -288,8 +288,10 @@ public class MainActivity extends Activity {
     }
 
     void apply() {
+        Skin before = Store.chosen(this);
         Store.prefs(this).edit().putString("chosen", Store.write(shown)).apply();
         Store.look(this, look);
+        if (pattern == 0 && !shown.same(before)) Store.prefs(this).edit().remove("paper").apply(); // the old drawing does not go with new colours
         getContentResolver().notifyChange(Current.URI, null);
         final boolean all = Phone.apply(this, shown);
         final Skin s = shown;

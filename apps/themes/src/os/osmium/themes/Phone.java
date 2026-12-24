@@ -87,8 +87,10 @@ final class Phone {
         Bitmap b = wallpaper(s, pattern, Math.min(m.widthPixels, m.heightPixels), Math.max(m.widthPixels, m.heightPixels));
         try {
             WallpaperManager w = WallpaperManager.getInstance(c);
-            WallpaperManager.class.getMethod("setBitmap", Bitmap.class, Rect.class, boolean.class, int.class).invoke(w, b, null, true, 3); // home and lock screen
-            return true;
+            Object id = WallpaperManager.class.getMethod("setBitmap", Bitmap.class, Rect.class, boolean.class, int.class).invoke(w, b, null, true, 3); // home and lock screen
+            Store.prefs(c).edit().putInt("paper", (Integer) id).apply(); // so Home knows it goes with the theme
+            c.getContentResolver().notifyChange(Current.URI, null);
+            return (Integer) id > 0;
         } catch (ReflectiveOperationException e) {
             return false;
         } finally {
