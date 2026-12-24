@@ -84,7 +84,7 @@ public class Tests extends os.osmium.test.Base {
         key();
         Uri p = next(photos, before, "the volume key takes a photo", 10);
         if (p != null) try {
-            note("saved in " + (SystemClock.uptimeMillis() - t) + " ms");
+            note(a().lens.photo + " saved in " + (SystemClock.uptimeMillis() - t) + " ms");
             final BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             try (InputStream i = c.getContentResolver().openInputStream(p)) { BitmapFactory.decodeStream(i, null, o); }

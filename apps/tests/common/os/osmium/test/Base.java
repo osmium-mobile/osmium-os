@@ -42,8 +42,29 @@ public abstract class Base extends Instrumentation {
         finish(bad == 0 ? Activity.RESULT_OK : Activity.RESULT_CANCELED, r);
     }
 
+    private volatile Activity front;
+
+    @Override public void callActivityOnResume(Activity a) {
+        super.callActivityOnResume(a);
+        front = a;
+    }
+
+    @Override public void callActivityOnPause(Activity a) {
+        super.callActivityOnPause(a);
+        if (front == a) front = null;
+    }
+
+    /** Also works for the default home app, which Android may open by itself before the test does. Never waits forever. */
     protected void open(Class<?> c) {
-        app = startActivitySync(new Intent(getTargetContext(), c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        // Started the way adb does it: some phones (MIUI) refuse an app that opens its own screen from the background.
+        try {
+            getUiAutomation().executeShellCommand("am start -n " + getTargetContext().getPackageName() + "/" + c.getName()).close();
+        } catch (java.io.IOException e) { /* the wait below will tell */ }
+        SystemClock.sleep(1500);
+        long end = SystemClock.uptimeMillis() + 15000;
+        while (!(c.isInstance(front) && front.hasWindowFocus()) && SystemClock.uptimeMillis() < end) SystemClock.sleep(100);
+        app = front;
+        if (!c.isInstance(app)) throw new IllegalStateException("The app could not come to the front. Is another app open on the phone?");
         waitForIdleSync();
     }
 

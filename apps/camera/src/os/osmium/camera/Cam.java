@@ -120,6 +120,7 @@ final class Cam {
         if (map == null || facing == null || !has(can, CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE)) return null;
         Size[] jpeg = map.getOutputSizes(ImageFormat.JPEG), tex = map.getOutputSizes(SurfaceTexture.class), rec = map.getOutputSizes(MediaRecorder.class);
         if (jpeg == null || tex == null) return null;
+        jpeg = withSlow(map, jpeg);
         Lens l = new Lens();
         l.id = id;
         l.all = c;
@@ -165,6 +166,15 @@ final class Cam {
             l.minZoom = r.getLower();
             l.maxZoom = Math.min(r.getUpper(), 10);
         } catch (ReflectiveOperationException olderPhone) { /* crop instead */ }
+    }
+
+    /** Many phones list their largest photo size apart, because it cannot be taken many times a second. */
+    private static Size[] withSlow(StreamConfigurationMap map, Size[] fast) {
+        Size[] slow = map.getHighResolutionOutputSizes(ImageFormat.JPEG);
+        if (slow == null || slow.length == 0) return fast;
+        Size[] all = Arrays.copyOf(fast, fast.length + slow.length);
+        System.arraycopy(slow, 0, all, fast.length, slow.length);
+        return all;
     }
 
     private static boolean has(int[] list, int what) {

@@ -7,6 +7,7 @@ import android.widget.EditText;
 import android.widget.GridView;
 
 import os.osmium.test.Base;
+import os.osmium.ui.Skin;
 
 public final class Tests extends Base {
     private EditText search() { return (EditText) kind(root(), "EditText", new int[]{0}); }
@@ -21,7 +22,8 @@ public final class Tests extends Base {
     @Override protected void tests() throws Exception {
         open(MainActivity.class);
         final int before = theme();
-        check("clock, date and buttons show", new Check() { @Override public boolean ok() { return text("Search apps") != null && text("Customise") != null && text("Battery") != null; } });
+        check("clock, date and buttons show", new Check() { @Override public boolean ok() { return text("Search apps") != null && text("Customise") != null
+            && (text("Battery") != null) == getTargetContext().getSharedPreferences("home", Context.MODE_PRIVATE).getBoolean("battery", true); } });
         check("buttons are on the screen", new Check() { @Override public boolean ok() {
             int[] at = new int[2]; View v = text("Customise"); v.getLocationOnScreen(at);
             return at[1] + v.getHeight() <= root().getHeight() && v.getHeight() > 60; } });
@@ -37,9 +39,19 @@ public final class Tests extends Base {
         check("no match says so", new Check() { @Override public boolean ok() { return text("No app matches that") != null; } });
         ui(new Act() { @Override public void run() { app.onBackPressed(); } });
         check("back returns home", new Check() { @Override public boolean ok() { return text("Customise") != null && grid() == null; } });
+        final Skin chosen = Skin.chosen(getTargetContext());
+        if (chosen != null) { // Osmium Themes decides the colours
+            final android.graphics.Bitmap now = shot("themed");
+            check("home wears the chosen theme, " + chosen.name, new Check() { @Override public boolean ok() {
+                return now.getPixel(4, now.getHeight() / 2) == chosen.bg && now.getPixel(4, now.getHeight() - 4) == chosen.bg; } });
+        }
         touch(text("Customise"));
-        check("customise opens", new Check() { @Override public boolean ok() { return text("Paper") != null; } });
+        check("customise opens", new Check() { @Override public boolean ok() { return text(chosen == null ? "Paper" : "Open Osmium Themes") != null; } });
         shot("customise");
+        if (chosen != null) {
+            ui(new Act() { @Override public void run() { app.onBackPressed(); } });
+            return;
+        }
         ui(new Act() { @Override public void run() { ((View) text("Paper").getParent()).performClick(); } });
         check("a theme change reaches other apps", new Check() { @Override public boolean ok() { return theme() == 1; } });
         ui(new Act() { @Override public void run() { app.onBackPressed(); } });
