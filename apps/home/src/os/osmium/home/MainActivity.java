@@ -149,6 +149,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        closeMenu();
         unregisterReceiver(ticks);
         watchWallpaper(false);
         super.onStop();
@@ -162,10 +163,15 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        closeMenu();
         show(HOME, false);
     }
 
     @Override public void onBackPressed() {
+        if (menu != null) {
+            closeMenu();
+            return;
+        }
         if (screen != HOME) show(HOME, false);
     }
 
@@ -369,9 +375,8 @@ public final class MainActivity extends Activity {
     private void appMenu(final App a) {
         final String id = a.cn.flattenToString();
         final boolean pinned = favouriteIds().contains(id);
-        String[] options = {pinned ? "Remove from home" : "Add to home", "App info", "Uninstall"};
-        new AlertDialog.Builder(this).setTitle(a.label).setItems(options, new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface d, int which) {
+        openMenu(a.label, new String[]{pinned ? "Remove from home" : "Add to home", "App info", "Uninstall"}, new Pick() {
+            @Override public void pick(int which) {
                 try {
                     if (which == 0) {
                         List<String> ids = favouriteIds();
@@ -396,7 +401,77 @@ public final class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "Your phone did not allow that", Toast.LENGTH_SHORT).show();
                 }
             }
-        }).show();
+        });
+    }
+
+    private View menu; // the open menu with the veil around it, or null
+
+    /** A menu in the theme's own colours and surface. A touch anywhere else closes it. */
+    private void openMenu(String title, String[] options, final Pick pick) {
+        closeMenu();
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(root.getWindowToken(), 0);
+        float px = getResources().getDisplayMetrics().density;
+        FrameLayout veil = new FrameLayout(this);
+        veil.setBackgroundColor(veiled(.6f));
+        veil.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent e) { // only touches the options did not take arrive here
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) closeMenu();
+                return true;
+            }
+        });
+        LinearLayout panel = column();
+        panel.setPadding(dp(10), dp(20), dp(10), dp(10));
+        panel.setBackground(look.sheet(skin, dp(28), px));
+        TextView head = label(title, bold, 19, skin.fg);
+        head.setShadowLayer(0, 0, 0, 0);
+        head.setSingleLine(true);
+        head.setEllipsize(TextUtils.TruncateAt.END);
+        head.setPadding(dp(14), 0, dp(14), dp(10));
+        panel.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        for (int i = 0; i < options.length; i++) {
+            final int n = i;
+            TextView t = label(options[i], text, 16, skin.fg);
+            t.setShadowLayer(0, 0, 0, 0);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(dp(14), 0, dp(14), 0);
+            look.feel(t, new ColorDrawable(0), skin.fg, skin.accent, dp(18), px);
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) {
+                    look.tick(root);
+                    closeMenu();
+                    pick.pick(n);
+                }
+            });
+            panel.addView(t, new LinearLayout.LayoutParams(-1, dp(52)));
+        }
+        int wide = Math.min(dp(340), getResources().getDisplayMetrics().widthPixels - dp(40));
+        veil.addView(panel, new FrameLayout.LayoutParams(wide, -2, Gravity.CENTER));
+        root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
+        menu = veil;
+        behindMenu(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        veil.setAlpha(0);
+        veil.animate().alpha(1).setDuration(120);
+        panel.setScaleX(.95f);
+        panel.setScaleY(.95f);
+        panel.animate().scaleX(1).scaleY(1).setDuration(160).setInterpolator(new android.view.animation.DecelerateInterpolator());
+    }
+
+    private void closeMenu() {
+        if (menu == null) return;
+        final View old = menu;
+        final ViewGroup in = root;
+        menu = null;
+        behindMenu(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        in.getOverlay().add(old); // still seen while it fades, but no longer in the way of a finger
+        old.animate().alpha(0).setDuration(110).withEndAction(new Runnable() {
+            @Override public void run() { in.getOverlay().remove(old); }
+        });
+    }
+
+    /** A screen reader should not wander to what the menu covers. */
+    private void behindMenu(int how) {
+        home.setImportantForAccessibility(how);
+        drawer.setImportantForAccessibility(how);
     }
 
     // ---------------------------------------------------------------- settings
@@ -436,6 +511,7 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
         Skin.plainBars(getWindow());
 
+        closeMenu();
         root = new Root(this);
         home = buildHome();
         drawer = buildDrawer();
@@ -966,7 +1042,7 @@ public final class MainActivity extends Activity {
             return false;
         }
 
-        @Override public boolean onInterceptTouchEvent(MotionEvent e) { return swipe(e); }
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) { return menu == null && swipe(e); }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             swipe(e);

@@ -96,6 +96,13 @@ public final class Tests extends Base {
             final boolean smaller = k == 1;
             check(name + ": an app answers the finger", new Check() { @Override public boolean ok() { return smaller ? small < .9f : small > 1.02f; } });
             check(name + ": and comes back", new Check() { @Override public boolean ok() { return Math.abs(icon.getScaleX() - 1) < .001f; } });
+            ui(new Act() { @Override public void run() { cell.setLongClickable(true); cell.performLongClick(); } });
+            check(name + ": holding an app opens its menu", new Check() { @Override public boolean ok() { return text("App info") != null; } });
+            screen("menu-" + name);
+            touch(w * .5f, h * .1f); // on the clock, which must not open
+            check(name + ": a touch anywhere else closes it", new Check() { @Override public boolean ok() { return text("App info") == null && app.hasWindowFocus(); } });
+            ui(new Act() { @Override public void run() { cell.performLongClick(); app.onBackPressed(); } });
+            check(name + ": so does back", new Check() { @Override public boolean ok() { return text("App info") == null && text("Customise") != null; } });
             swipe(w * .5f, h * .7f, w * .5f, h * .3f);
             screen("drawer-" + name);
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });

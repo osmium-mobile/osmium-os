@@ -117,14 +117,18 @@ public final class Look {
     }
 
     /** A panel for text, made of the chosen surface. */
-    public Drawable panel(final Skin s, final float round, int ink, final float px) {
+    public Drawable panel(Skin s, float round, int ink, float px) { return panel(s, round, px, fill(s, surface, ink, 4.5)); }
+
+    /** A panel that lies over other text and icons, so only a hint of them may come through. */
+    public Drawable sheet(Skin s, float round, float px) { return panel(s, round, px, .94f); }
+
+    private Drawable panel(final Skin s, final float round, final float px, final float fill) {
         if (surface == SOLID) {
             GradientDrawable d = new GradientDrawable();
             d.setColor(s.card);
             d.setCornerRadius(round);
             return d;
         }
-        final float fill = fill(s, surface, ink, 4.5);
         return new Drawable() {
             private RectF at() { return new RectF(getBounds()); }
             private float corner() { return Math.min(round, Math.min(getBounds().width(), getBounds().height()) / 2f); }
