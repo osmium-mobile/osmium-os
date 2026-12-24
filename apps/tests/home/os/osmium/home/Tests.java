@@ -2,6 +2,7 @@ package os.osmium.home;
 
 import android.content.Context;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.GridView;
@@ -20,6 +21,44 @@ public final class Tests extends Base {
         }
     }
 
+    private MainActivity home() { return (MainActivity) app; }
+    private int today() { return java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH); }
+
+    /** What the phone calls its calendar app, or null when there is none. */
+    private String calendar() {
+        android.content.pm.PackageManager m = getTargetContext().getPackageManager();
+        java.util.List<android.content.pm.ResolveInfo> all = m.queryIntentActivities(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_APP_CALENDAR), 0);
+        return all.isEmpty() ? null : all.get(0).loadLabel(m).toString();
+    }
+
+    /** Whether the icon above this name is the calendar page of that day. */
+    private boolean dated(String name, int day) {
+        Context c = getTargetContext();
+        android.content.SharedPreferences p = c.getSharedPreferences("home", Context.MODE_PRIVATE);
+        Skin s = Skin.chosen(c);
+        Bitmap shown = ((android.graphics.drawable.BitmapDrawable) ((android.widget.ImageView) ((android.view.ViewGroup) text(name).getParent()).getChildAt(0)).getDrawable()).getBitmap();
+        Bitmap want = Icons.today(day, android.graphics.Typeface.createFromAsset(c.getAssets(), "geist-semibold.ttf"), shown.getWidth(), p.getInt("shape", 0), p.getBoolean("themed", true),
+            s != null ? s : Skin.at(p.getInt("theme", 0)), Look.chosen(c));
+        int[] a = flat(shown), b = flat(want);
+        int far = 0;
+        for (int i = 0; i < a.length; i++) if (Math.abs((a[i] >> 8 & 255) - (b[i] >> 8 & 255)) > 8) far++;
+        return far < shown.getWidth() / 4; // a stored picture may differ by a rounding, never by a number
+    }
+
+    private static int[] flat(Bitmap b) {
+        Bitmap on = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(on);
+        c.drawColor(0xFF808080);
+        c.drawBitmap(b, 0, 0, null);
+        int[] all = new int[b.getWidth() * b.getHeight()];
+        on.getPixels(all, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        return all;
+    }
+
+    private void frames(String of) throws Exception {
+        for (String line : shell("dumpsys gfxinfo os.osmium.home").split("\n")) if (line.matches("(Total frames|Janky frames:|50th percentile|90th percentile|99th percentile).*")) note(of + " " + line.trim());
+    }
+
     @Override protected void tests() throws Exception {
         open(MainActivity.class);
         final int before = theme();
@@ -34,6 +73,15 @@ public final class Tests extends Base {
         check("swipe up opens the drawer", new Check() { @Override public boolean ok() { return grid() != null && grid().getCount() > 10; } });
         note(grid() == null ? "no drawer" : grid().getCount() + " apps");
         shot("drawer");
+        final String calendar = calendar();
+        if (calendar == null) note("no calendar app here, so no date to look at");
+        else {
+            check("the calendar icon shows today, " + today(), new Check() { @Override public boolean ok() { return dated(calendar, today()) && !dated(calendar, today() % 28 + 1); } });
+            ui(new Act() { @Override public void run() { home().triedDay = today() % 28 + 1; home().refresh(); } });
+            check("and the next day after midnight", new Check() { @Override public boolean ok() { return dated(calendar, today() % 28 + 1); } });
+            ui(new Act() { @Override public void run() { home().triedDay = 0; home().refresh(); } });
+            check("and today again", new Check() { @Override public boolean ok() { return dated(calendar, today()); } });
+        }
         ui(new Act() { @Override public void run() { search().setText("osm"); } });
         check("search narrows the list", new Check() { @Override public boolean ok() { return grid().getCount() >= 2 && grid().getCount() < 12 && text("Contacts") == null; } });
         ui(new Act() { @Override public void run() { search().setText("zzzz"); } });
@@ -46,11 +94,11 @@ public final class Tests extends Base {
         sendPointerSync(android.view.MotionEvent.obtain(now0, now0, android.view.MotionEvent.ACTION_DOWN, w * .5f, h * .66f, 0));
         for (int i = 1; i <= 10; i++) {
             android.os.SystemClock.sleep(20);
-            sendPointerSync(android.view.MotionEvent.obtain(now0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, w * .5f, h * (.66f - .014f * i), 0));
+            sendPointerSync(android.view.MotionEvent.obtain(now0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, w * .5f, h * (.66f - .02f * i), 0));
         }
         screen("halfway", 300);
         check("the drawer follows the finger", new Check() { @Override public boolean ok() { return grid() != null && text("Customise") != null; } });
-        sendPointerSync(android.view.MotionEvent.obtain(now0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_CANCEL, w * .5f, h * .52f, 0));
+        sendPointerSync(android.view.MotionEvent.obtain(now0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_CANCEL, w * .5f, h * .46f, 0));
         check("back returns home", new Check() { @Override public boolean ok() { return text("Customise") != null && grid() == null; } });
         final Skin chosen = Skin.chosen(getTargetContext());
         if (chosen != null) { // Osmium Themes decides the colours
@@ -70,8 +118,22 @@ public final class Tests extends Base {
             swipe(w * .5f, h * .35f, w * .5f, h * .75f);
             android.os.SystemClock.sleep(400);
         }
-        for (String line : shell("dumpsys gfxinfo os.osmium.home").split("\n")) if (line.matches("(Total frames|Janky frames:|50th percentile|90th percentile|99th percentile).*")) note("drawer " + line.trim());
+        frames("drawer");
         check("the drawer is closed again", new Check() { @Override public boolean ok() { return grid() == null && text("Customise") != null; } });
+        swipe(w * .5f, h * .7f, w * .5f, h * .3f);
+        if (grid() != null && grid().canScrollList(1)) { // enough apps to scroll
+            shell("dumpsys gfxinfo os.osmium.home reset");
+            for (int i = 0; i < 3; i++) {
+                swipe(w * .5f, h * .7f, w * .5f, h * .4f);
+                android.os.SystemClock.sleep(400);
+                swipe(w * .5f, h * .4f, w * .5f, h * .8f);
+                android.os.SystemClock.sleep(400);
+            }
+            frames("list");
+            check("pulling a scrolled list down does not close it", new Check() { @Override public boolean ok() { return grid() != null; } });
+        }
+        ui(new Act() { @Override public void run() { app.onBackPressed(); } });
+        check("back closes the drawer", new Check() { @Override public boolean ok() { return grid() == null && text("Customise") != null; } });
         check("the clock knows its app" + (me.clockApp() == null ? "" : ", " + me.clockApp().cn.getPackageName()), new Check() { @Override public boolean ok() {
             View clock = (View) ((android.view.ViewGroup) ((View) text("Search apps").getParent()).getParent()).getChildAt(0);
             return me.clockApp() != null && clock.isClickable(); } });

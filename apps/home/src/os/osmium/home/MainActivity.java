@@ -47,6 +47,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -98,13 +99,15 @@ public final class MainActivity extends Activity {
     private List<App> apps = new ArrayList<App>();
     private final List<App> shown = new ArrayList<App>();
     private int styleRun = 0;
+    private int iconDay; // the date on the calendar icon, 0 until icons are first asked for
     private int screen = HOME;
     private int insetTop, insetBottom;
     private int battery = -1;
     private boolean charging;
 
     private Root root;
-    private View home, drawer, customise;
+    private View home, customise;
+    private ViewGroup drawer;
     private LinearLayout favourites;
     private TextView clock, date, alarm, batteryText, yearText, empty;
     private DotGrid batteryDots, yearDots;
@@ -146,12 +149,15 @@ public final class MainActivity extends Activity {
         registerReceiver(ticks, f);
         watchWallpaper(true);
         refresh();
+        warmLater();
     }
 
     @Override protected void onStop() {
         closeMenu();
         unregisterReceiver(ticks);
         watchWallpaper(false);
+        ui.removeCallbacks(warm);
+        if (open == 0) drawer.setVisibility(View.INVISIBLE); // coming back should only have to draw home
         super.onStop();
     }
 
@@ -231,12 +237,12 @@ public final class MainActivity extends Activity {
     private void loadApps() {
         final Skin s = skin;
         final Look l = look;
-        final int run = ++styleRun, shape = shape(), size = dp(56);
+        final int run = ++styleRun, shape = shape(), size = dp(56), day = iconDay = today();
         final boolean themed = themedIcons();
         worker.execute(new Runnable() {
             @Override public void run() {
                 final List<App> found = new ArrayList<App>();
-                Kept kept = new Kept(MainActivity.this);
+                Kept kept = new Kept(MainActivity.this, day, bold);
                 try {
                     for (LauncherActivityInfo info : launcherApps.getActivityList(null, Process.myUserHandle())) {
                         if (info.getComponentName().getPackageName().equals(getPackageName())) continue;
@@ -271,13 +277,13 @@ public final class MainActivity extends Activity {
     private void restyleIcons() {
         final Skin s = skin;
         final Look l = look;
-        final int run = ++styleRun, shape = shape(), size = dp(56);
+        final int run = ++styleRun, shape = shape(), size = dp(56), day = iconDay = today();
         final boolean themed = themedIcons();
         final List<App> list = apps;
         worker.execute(new Runnable() {
             @Override public void run() {
                 final Bitmap[] fresh = new Bitmap[list.size()];
-                Kept kept = new Kept(MainActivity.this);
+                Kept kept = new Kept(MainActivity.this, day, bold);
                 try {
                     List<LauncherActivityInfo> all = launcherApps.getActivityList(null, Process.myUserHandle());
                     for (int i = 0; i < fresh.length; i++) for (LauncherActivityInfo info : all)
@@ -448,7 +454,7 @@ public final class MainActivity extends Activity {
         veil.addView(panel, new FrameLayout.LayoutParams(wide, -2, Gravity.CENTER));
         root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
         menu = veil;
-        behindMenu(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        heard();
         veil.setAlpha(0);
         veil.animate().alpha(1).setDuration(120);
         panel.setScaleX(.95f);
@@ -461,17 +467,11 @@ public final class MainActivity extends Activity {
         final View old = menu;
         final ViewGroup in = root;
         menu = null;
-        behindMenu(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        heard();
         in.getOverlay().add(old); // still seen while it fades, but no longer in the way of a finger
         old.animate().alpha(0).setDuration(110).withEndAction(new Runnable() {
             @Override public void run() { in.getOverlay().remove(old); }
         });
-    }
-
-    /** A screen reader should not wander to what the menu covers. */
-    private void behindMenu(int how) {
-        home.setImportantForAccessibility(how);
-        drawer.setImportantForAccessibility(how);
     }
 
     // ---------------------------------------------------------------- settings
@@ -521,9 +521,13 @@ public final class MainActivity extends Activity {
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
         root.addView(customise, new FrameLayout.LayoutParams(-1, -1));
         customise.setVisibility(View.GONE);
+        drawer.setVisibility(View.INVISIBLE);
+        drawer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         screen = HOME;
+        scrolling = false;
         if (sliding != null) sliding.cancel();
         slide(0);
+        warmLater();
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
                 insetTop = in.getSystemWindowInsetTop();
@@ -743,7 +747,7 @@ public final class MainActivity extends Activity {
         ((TextView) c.getChildAt(1)).setText(a.label.startsWith("Osmium ") ? a.label.substring(7) : a.label);
     }
 
-    private View buildDrawer() {
+    private ViewGroup buildDrawer() {
         LinearLayout v = column();
         v.setClickable(true);
         search = new EditText(this);
@@ -792,6 +796,13 @@ public final class MainActivity extends Activity {
         });
         grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
             @Override public boolean onItemLongClick(AdapterView<?> p, View x, int i, long id) { appMenu(shown.get(i)); return true; }
+        });
+        grid.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScroll(AbsListView g, int first, int seen, int all) { }
+            @Override public void onScrollStateChanged(AbsListView g, int state) {
+                scrolling = state != SCROLL_STATE_IDLE;
+                layers();
+            }
         });
         v.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
         return v;
@@ -928,23 +939,54 @@ public final class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- moving between screens
 
+    private static final float AWAY = 100000; // further down than any screen is tall
+
     private float open; // 0 is home, 1 is the drawer, and a finger can hold it anywhere between
     private android.animation.ValueAnimator sliding;
+    private boolean scrolling;
 
-    /** Home sinks away while the drawer rises. The veil behind them changes in place, so no edge is ever seen moving. */
+    /** Home sinks away while the drawer rises. The veil behind them changes in place, so no edge is ever seen moving.
+     *  Both keep a finished picture of themselves (a layer), also while they cannot be seen, so moving never has to wait for drawing.
+     *  Android gives the pictures' memory back as soon as another app covers home. */
     private void slide(float to) {
         open = Math.max(0, Math.min(1, to));
-        home.setVisibility(open < 1 ? View.VISIBLE : View.INVISIBLE);
-        drawer.setVisibility(open > 0 ? View.VISIBLE : View.INVISIBLE); // kept laid out, so the first open is as smooth as the rest
-        int layer = open > 0 && open < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE; // both are drawn once and then only moved
-        if (home.getLayerType() != layer) home.setLayerType(layer, null);
-        if (drawer.getLayerType() != layer) drawer.setLayerType(layer, null);
+        home.setVisibility(View.VISIBLE);
+        if (open > 0) drawer.setVisibility(View.VISIBLE);
         home.setAlpha(Math.max(0, 1 - open / .42f)); // gone before the drawer is easy to see, so the two never mix
         home.setScaleX(1 - .05f * open);
         home.setScaleY(1 - .05f * open);
         drawer.setAlpha(Math.max(0, Math.min(1, (open - .30f) / .45f)));
-        drawer.setTranslationY((1 - open) * dp(110));
+        drawer.setTranslationY(open > 0 ? (1 - open) * dp(110) : AWAY); // closed, it must not catch touches meant for home
         root.setBackgroundColor(veiled(homeVeil + (drawerVeil - homeVeil) * open));
+        layers();
+        heard();
+    }
+
+    /** A list that scrolls is drawn again in every frame, and a picture of it would only be extra work. */
+    private void layers() {
+        int kind = scrolling && open == 1 ? View.LAYER_TYPE_NONE : View.LAYER_TYPE_HARDWARE;
+        if (drawer.getLayerType() != kind) drawer.setLayerType(kind, null);
+        if (home.getLayerType() != View.LAYER_TYPE_HARDWARE) home.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+    }
+
+    /** A screen reader should only find what can be seen, and not what a menu covers. */
+    private void heard() {
+        int yes = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, no = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS;
+        home.setImportantForAccessibility(menu == null && open < 1 ? yes : no);
+        drawer.setImportantForAccessibility(menu == null && open > 0 ? yes : no);
+    }
+
+    /** Draws the closed drawer ahead of its first use, but only after home itself is on the screen. */
+    private final Runnable warm = new Runnable() {
+        @Override public void run() {
+            drawer.setVisibility(View.VISIBLE);
+            root.invalidate(); // Android skips a frame in which nothing visible changed
+        }
+    };
+
+    private void warmLater() {
+        ui.removeCallbacks(warm);
+        ui.postDelayed(warm, 600);
     }
 
     private void slideTo(final int target) {
@@ -955,16 +997,24 @@ public final class MainActivity extends Activity {
         sliding.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 slide((Float) a.getAnimatedValue());
-                if (open == 0 && target == 0) tidyDrawer();
+                if (open == 0 && target == 0) {
+                    ui.removeCallbacks(tidy);
+                    ui.postDelayed(tidy, 60);
+                }
             }
         });
         sliding.start();
     }
 
-    private void tidyDrawer() {
-        if (search.length() > 0) search.setText("");
-        grid.setSelection(0);
-    }
+    /** The next visit starts at the top of the full list. That draws the whole drawer again, so it waits until nothing moves. */
+    private final Runnable tidy = new Runnable() {
+        @Override public void run() {
+            if (open > 0 || search.length() == 0 && !grid.canScrollList(-1)) return;
+            if (search.length() > 0) search.setText("");
+            grid.setSelection(0);
+            root.invalidate(); // as in warm
+        }
+    };
 
     private void show(int next, boolean keyboard) {
         int before = screen;
@@ -977,14 +1027,17 @@ public final class MainActivity extends Activity {
         } else slideTo(next == DRAWER ? 1 : 0);
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (next == DRAWER) {
+            drawer.setVisibility(View.VISIBLE);
+            drawer.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
             if (keyboard) {
                 search.requestFocus();
                 imm.showSoftInput(search, 0);
             }
-        } else {
+        } else if (search.hasFocus()) { // without it there is no keyboard to hide
             imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
             search.clearFocus();
         }
+        if (next != DRAWER) drawer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // it is still there, only out of sight
     }
 
     /** On home, a swipe up pulls the drawer open under the finger and a swipe down opens notifications. In the drawer, a pull down closes it. */
@@ -1071,8 +1124,13 @@ public final class MainActivity extends Activity {
         return s;
     }
 
-    private void refresh() {
+    int triedDay; // tests see another day without touching the phone's date
+
+    private int today() { return triedDay != 0 ? triedDay : Calendar.getInstance().get(Calendar.DAY_OF_MONTH); }
+
+    void refresh() {
         if (clock == null) return;
+        if (iconDay != 0 && iconDay != today()) restyleIcons();
         Date now = new Date();
         boolean h24 = DateFormat.is24HourFormat(this);
         clock.setText(time(DateFormat.format(h24 ? "HH:mm" : "h:mm", now)));

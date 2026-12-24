@@ -1,11 +1,15 @@
 package os.osmium.home;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
 import android.util.Log;
 
 import java.io.File;
@@ -25,10 +29,17 @@ final class Kept {
     private final File dir;
     private final SharedPreferences names;
     private final Set<String> used = new HashSet<>(), usedNames = new HashSet<>();
+    private final Set<ComponentName> calendars = new HashSet<>();
+    private final int day;
+    private final Typeface face;
     int drawn; // how many had to be made new
 
-    Kept(Context c) {
+    Kept(Context c, int day, Typeface face) {
         this.c = c;
+        this.day = day;
+        this.face = face;
+        Intent calendar = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR);
+        for (ResolveInfo r : c.getPackageManager().queryIntentActivities(calendar, 0)) calendars.add(new ComponentName(r.activityInfo.packageName, r.activityInfo.name));
         dir = new File(c.getCacheDir(), "icons");
         dir.mkdirs();
         names = c.getSharedPreferences("names", Context.MODE_PRIVATE);
@@ -55,7 +66,8 @@ final class Kept {
 
     /** One broken icon must never take the home screen down. */
     Bitmap icon(LauncherActivityInfo a, int size, int shape, boolean themed, Skin s, Look l) {
-        String style = VERSION + "," + size + "," + shape + "," + themed + "," + l.surface + "," + s.bg + "," + s.card + "," + s.fg + "," + s.accent + "," + s.second + "," + s.light;
+        boolean dated = calendars.contains(a.getComponentName());
+        String style = (dated ? "day " + day + "," : "") + VERSION + "," + size + "," + shape + "," + themed + "," + l.surface + "," + s.bg + "," + s.card + "," + s.fg + "," + s.accent + "," + s.second + "," + s.light;
         String name = Integer.toHexString(id(a).hashCode()) + "-" + a.getComponentName().getClassName().length() + "-" + Integer.toHexString(style.hashCode()) + ".png";
         used.add(name);
         File f = new File(dir, name);
@@ -65,7 +77,7 @@ final class Kept {
         }
         drawn++;
         try {
-            Bitmap b = Icons.render(a.getIcon(0), size, shape, themed, s, l);
+            Bitmap b = dated ? Icons.today(day, face, size, shape, themed, s, l) : Icons.render(a.getIcon(0), size, shape, themed, s, l);
             File part = new File(dir, name + ".part");
             try (FileOutputStream o = new FileOutputStream(part)) {
                 b.compress(Bitmap.CompressFormat.PNG, 100, o);

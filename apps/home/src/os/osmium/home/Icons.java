@@ -6,9 +6,15 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+
+import java.text.NumberFormat;
 
 import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
@@ -80,6 +86,35 @@ final class Icons {
             c.drawRoundRect(all, r, r, p);
         }
         Look.shine(c, all, r, s, kind, px);
+        return out;
+    }
+
+    /** A calendar page with today's number cut out of it. The picture inside a calendar app always shows the same day. */
+    static Bitmap today(int day, Typeface face, int size, int shape, boolean themed, Skin s, Look l) {
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        RectF all = new RectF(0, 0, size, size);
+        float r = size * RADIUS[shape], px = size / 56f, left = 14 * px, right = 42 * px;
+        Look.body(c, all, r, s, l.surface, Look.fill(s, l.surface, s.fg, 3));
+
+        Bitmap page = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas on = new Canvas(page);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(themed ? s.fg : s.accent);
+        on.drawRoundRect(new RectF(left, 15 * px, right, 43 * px), 6 * px, 6 * px, p);
+        for (float x : new float[]{21 * px, 35 * px}) on.drawRoundRect(new RectF(x - 1.5f * px, 12 * px, x + 1.5f * px, 18 * px), 1.5f * px, 1.5f * px, p);
+        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+        on.drawRect(left, 20.5f * px, right, 22 * px, p);
+        p.setTypeface(face);
+        p.setTextSize(17 * px);
+        p.setTextAlign(Paint.Align.CENTER);
+        String number = NumberFormat.getIntegerInstance().format(day);
+        Rect ink = new Rect();
+        p.getTextBounds(number, 0, number.length(), ink);
+        on.drawText(number, size / 2f, 32.5f * px - ink.exactCenterY(), p);
+        c.drawBitmap(page, 0, 0, null);
+
+        Look.shine(c, all, r, s, l.surface, px);
         return out;
     }
 

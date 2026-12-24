@@ -104,10 +104,13 @@ public abstract class Base extends Instrumentation {
 
     protected View root() { return app.getWindow().getDecorView(); }
 
+    /** Something fully faded out is as good as not there. */
+    private static boolean seen(View v) { return v.getVisibility() == View.VISIBLE && v.getAlpha() > 0; }
+
     protected TextView text(String s) { return text(root(), s); }
 
     private static TextView text(View v, String s) {
-        if (v.getVisibility() != View.VISIBLE) return null;
+        if (!seen(v)) return null;
         if (v instanceof TextView && s.contentEquals(((TextView) v).getText())) return (TextView) v;
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
             TextView t = text(((ViewGroup) v).getChildAt(i), s);
@@ -117,7 +120,7 @@ public abstract class Base extends Instrumentation {
     }
 
     protected View kind(View v, String name, int[] skip) {
-        if (v.getVisibility() != View.VISIBLE) return null;
+        if (!seen(v)) return null;
         if (v.getClass().getSimpleName().equals(name) && skip[0]-- == 0) return v;
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
             View t = kind(((ViewGroup) v).getChildAt(i), name, skip);
