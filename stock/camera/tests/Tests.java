@@ -246,8 +246,16 @@ public class Tests extends os.osmium.test.Base {
         live("after the slow photo");
 
         set("proTime", .0002);
-        SystemClock.sleep(1200);
-        final double dark = graph(), few = stripes();
+        // The camera may still be showing slow pictures it had queued for the photo, so this follows the graph for a while.
+        StringBuilder fall = new StringBuilder();
+        double low = 1;
+        for (int i = 0; i < 12; i++) {
+            SystemClock.sleep(500);
+            low = graph();
+            fall.append(' ').append(Math.round(low * 100));
+        }
+        note("light graph every half second after going dark:" + fall);
+        final double dark = low, few = stripes();
         set("proTime", .06);
         set("proIso", 6400);
         SystemClock.sleep(1200);
