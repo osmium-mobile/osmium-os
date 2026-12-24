@@ -1,0 +1,286 @@
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index 5d3c6fa..83a1282 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -137,6 +137,7 @@ import org.lineageos.aperture.utils.GoogleLensUtils
+ import org.lineageos.aperture.utils.PermissionsManager
+ import org.lineageos.aperture.utils.ShortcutsUtils
+ import org.lineageos.aperture.viewmodels.CameraViewModel
++import os.osmium.pro.ProControls
+ import java.io.ByteArrayInputStream
+ import java.io.FileNotFoundException
+ import java.io.InputStream
+@@ -203,6 +204,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+     private val qrBottomSheetDialog by lazy { QrBottomSheetDialog(this) }
+     private val isGoogleLensAvailable by lazy { GoogleLensUtils.isGoogleLensAvailable(this) }
+ 
++    // Osmium Pro
++    private val proControls by lazy { ProControls(this, viewModel, viewFinder) }
++
+     private var viewFinderTouchEvent: MotionEvent? = null
+     private val gestureDetector by lazy {
+         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+@@ -460,12 +464,15 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             return@setOnTouchListener gestureDetector.onTouchEvent(event)
+         }
+         viewFinder.setOnClickListener {
+-            // Reset exposure level to 0 EV
+-            viewModel.setExposureCompensationLevel(0.5f)
++            // With Pro on, the exposure belongs to its own panel
++            if (!proControls.isOn) {
++                // Reset exposure level to 0 EV
++                viewModel.setExposureCompensationLevel(0.5f)
+ 
+-            exposureLevel.isVisible = true
+-            handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
+-            handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
++                exposureLevel.isVisible = true
++                handler.removeMessages(MSG_HIDE_EXPOSURE_SLIDER)
++                handler.sendMessageDelayed(handler.obtainMessage(MSG_HIDE_EXPOSURE_SLIDER), 2000)
++            }
+ 
+             secondaryTopBarLayout.slideDown()
+         }
+@@ -535,7 +542,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+             startTimerAndRun {
+                 when (viewModel.cameraMode.value) {
+-                    CameraMode.PHOTO -> viewModel.takePhoto()
++                    CameraMode.PHOTO -> proControls.takePhoto()
+                     CameraMode.VIDEO -> viewModel.captureVideo()
+                     else -> {}
+                 }
+@@ -574,6 +581,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             viewModel.setCameraMode(it)
+         }
+ 
++        proControls.onFlashRestChanged = {
++            flashButton.isEnabled =
++                viewModel.isFlashButtonEnabled.value && !proControls.restsFlash
++        }
++
+         // Bind viewfinder and preview blur view
+         previewBlurView.previewView = viewFinder
+ 
+@@ -706,6 +718,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             }
+         }
+ 
++        launch { proControls.followEv() }
++
+         launch {
+             viewModel.cameraConfiguration.collectLatest { cameraConfiguration ->
+                 bindCameraUseCases(cameraConfiguration)
+@@ -931,6 +945,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 proButton.smoothRotate(compensationValue)
+                 lensSelectorLayout.setScreenRotation(screenRotation)
+                 flashButton.smoothRotate(compensationValue)
++                proControls.rotate(compensationValue)
+ 
+                 // Rotate primary bar buttons
+                 galleryButtonCardView.smoothRotate(compensationValue)
+@@ -987,7 +1002,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         launch {
+             viewModel.isFlashButtonEnabled.collectLatest { isFlashButtonEnabled ->
+-                flashButton.isEnabled = isFlashButtonEnabled
++                flashButton.isEnabled = isFlashButtonEnabled && !proControls.restsFlash
+             }
+         }
+ 
+@@ -1486,6 +1501,8 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+         // Hide grid until preview is ready
+         gridView.alpha = 0f
+ 
++        proControls.starting(cameraConfiguration)
++
+         // If the current camera doesn't support the selected camera mode, give up
+         require(cameraConfiguration.camera.supportsCameraMode(cameraConfiguration.cameraMode)) {
+             "Selected camera mode (${
+@@ -1669,6 +1686,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 .setHotPixelMode(camera2Options.hotPixelMode)
+                 .build()
+             )
++
++            // The call above clears everything, so the Pro settings go in after it
++            proControls.apply()
+         }
+ 
+         // Restore settings that can be set on the fly
+diff --git a/app/src/main/java/org/lineageos/aperture/models/Camera.kt b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+index 0847e6f..555ebe5 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/Camera.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+@@ -24,6 +24,7 @@ import androidx.core.util.toClosedRange
+ import androidx.lifecycle.asFlow
+ import org.lineageos.aperture.ext.getSupportedModes
+ import org.lineageos.aperture.repositories.OverlaysRepository
++import os.osmium.pro.ProCaps
+ import java.util.SortedMap
+ import kotlin.reflect.safeCast
+ 
+@@ -56,6 +57,11 @@ class Camera private constructor(
+      */
+     val cameraId: String = camera2CameraInfo.cameraId
+ 
++    /**
++     * What this camera lets the person set by hand.
++     */
++    val pro = ProCaps.from(camera2CameraInfo)
++
+     /**
+      * The [CameraFacing] of this camera.
+      */
+diff --git a/app/src/main/res/layout/activity_camera.xml b/app/src/main/res/layout/activity_camera.xml
+index d5f291f..a459df6 100644
+--- a/app/src/main/res/layout/activity_camera.xml
++++ b/app/src/main/res/layout/activity_camera.xml
+@@ -92,7 +92,7 @@
+         android:layout_width="250dp"
+         android:layout_height="32dp"
+         android:visibility="gone"
+-        app:layout_constraintBottom_toBottomOf="@+id/viewFinder"
++        app:layout_constraintBottom_toTopOf="@+id/proPanel"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent"
+         app:thumbColor="@android:color/white"
+@@ -118,6 +118,130 @@
+         app:trackColorGradientEnd="#242424"
+         app:trackColorGradientStart="#8d9299" />
+ 
++    <!-- Osmium Pro: the button, the light graph and the panel -->
++    <TextView
++        android:id="@+id/proToggle"
++        android:layout_width="wrap_content"
++        android:layout_height="48dp"
++        android:layout_margin="12dp"
++        android:background="@drawable/osmium_pro_pill"
++        android:contentDescription="@string/pro_toggle_description"
++        android:gravity="center"
++        android:minWidth="64dp"
++        android:text="@string/pro_toggle"
++        android:textColor="@android:color/white"
++        android:textSize="15sp"
++        android:textStyle="bold"
++        android:visibility="gone"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintTop_toTopOf="@+id/viewFinder" />
++
++    <os.osmium.pro.ProGraph
++        android:id="@+id/proGraph"
++        android:layout_width="120dp"
++        android:layout_height="60dp"
++        android:layout_marginTop="8dp"
++        android:layout_marginEnd="12dp"
++        android:background="#99000000"
++        android:contentDescription="@string/pro_graph_description"
++        android:padding="6dp"
++        android:visibility="gone"
++        app:layout_constraintEnd_toEndOf="@+id/viewFinder"
++        app:layout_constraintTop_toBottomOf="@+id/proToggle" />
++
++    <LinearLayout
++        android:id="@+id/proPanel"
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:background="#99000000"
++        android:orientation="vertical"
++        android:paddingHorizontal="12dp"
++        android:paddingVertical="6dp"
++        android:visibility="gone"
++        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintStart_toStartOf="parent">
++
++        <LinearLayout
++            android:id="@+id/proDialRow"
++            android:layout_width="match_parent"
++            android:layout_height="52dp"
++            android:gravity="center_vertical"
++            android:orientation="horizontal"
++            android:visibility="gone">
++
++            <os.osmium.pro.ProDial
++                android:id="@+id/proDial"
++                android:layout_width="0dp"
++                android:layout_height="48dp"
++                android:layout_weight="1" />
++
++            <TextView
++                android:id="@+id/proAuto"
++                android:layout_width="68dp"
++                android:layout_height="48dp"
++                android:layout_marginStart="8dp"
++                android:background="@drawable/osmium_pro_pill"
++                android:gravity="center"
++                android:text="@string/pro_auto"
++                android:textColor="@android:color/white"
++                android:textSize="14sp"
++                android:textStyle="bold" />
++        </LinearLayout>
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:baselineAligned="false"
++            android:orientation="horizontal">
++
++            <LinearLayout
++                android:id="@+id/proIso"
++                style="@style/Osmium.ProCell">
++
++                <TextView style="@style/Osmium.ProName" />
++
++                <TextView style="@style/Osmium.ProValue" />
++            </LinearLayout>
++
++            <LinearLayout
++                android:id="@+id/proTime"
++                style="@style/Osmium.ProCell">
++
++                <TextView style="@style/Osmium.ProName" />
++
++                <TextView style="@style/Osmium.ProValue" />
++            </LinearLayout>
++
++            <LinearLayout
++                android:id="@+id/proEv"
++                style="@style/Osmium.ProCell">
++
++                <TextView style="@style/Osmium.ProName" />
++
++                <TextView style="@style/Osmium.ProValue" />
++            </LinearLayout>
++
++            <LinearLayout
++                android:id="@+id/proWhite"
++                style="@style/Osmium.ProCell">
++
++                <TextView style="@style/Osmium.ProName" />
++
++                <TextView style="@style/Osmium.ProValue" />
++            </LinearLayout>
++
++            <LinearLayout
++                android:id="@+id/proFocus"
++                style="@style/Osmium.ProCell">
++
++                <TextView style="@style/Osmium.ProName" />
++
++                <TextView style="@style/Osmium.ProValue" />
++            </LinearLayout>
++        </LinearLayout>
++    </LinearLayout>
++
+     <HorizontalScrollView
+         android:id="@+id/secondaryTopBarLayout"
+         android:layout_width="0dp"
+@@ -126,7 +250,7 @@
+         android:fillViewport="true"
+         android:scrollbars="none"
+         android:visibility="gone"
+-        app:layout_constraintBottom_toTopOf="@+id/secondaryBottomBarLayout"
++        app:layout_constraintBottom_toTopOf="@+id/proPanel"
+         app:layout_constraintEnd_toEndOf="parent"
+         app:layout_constraintStart_toStartOf="parent">
+ 

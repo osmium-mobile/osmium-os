@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Osmium
+     SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <string name="pro_toggle">Pro</string>
+    <string name="pro_toggle_description">Pro controls</string>
+    <string name="pro_graph_description">Light graph</string>
+    <string name="pro_auto">Auto</string>
+    <string name="pro_iso">ISO</string>
+    <string name="pro_shutter">Shutter</string>
+    <string name="pro_ev">EV</string>
+    <string name="pro_white">White</string>
+    <string name="pro_focus">Focus</string>
+    <string name="pro_far">Far</string>
+    <string name="pro_white_bulb">Bulb</string>
+    <string name="pro_white_tube">Tube</string>
+    <string name="pro_white_sun">Sun</string>
+    <string name="pro_white_cloud">Cloud</string>
+    <string name="pro_white_shade">Shade</string>
+
+    <style name="Osmium.ProCell" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/osmium_pro_cell</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="Osmium.ProName" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#B0B0B0</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="Osmium.ProValue" parent="Osmium.ProName">
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>
