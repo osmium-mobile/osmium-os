@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 41e335b3..97239be2 100644
+index 41e335b3..d143baa4 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -19,16 +19,16 @@ android {
@@ -9,8 +9,8 @@ index 41e335b3..97239be2 100644
 -		versionCode = 59
 -		versionName = "1.0.59"
 -		applicationId = "ws.xsoh.etar"
-+		versionCode = 1
-+		versionName = "1.0"
++		versionCode = 2
++		versionName = "1.1"
 +		applicationId = "os.osmium.calendar"
  		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  	}
@@ -47,8 +47,34 @@ index cb12a6f9..f863a504 100644
          android:requiredAccountType="*"
          android:usesCleartextTraffic="false"
          android:theme="@style/Theme.Etar">
+diff --git a/app/src/main/java/com/android/calendar/AllInOneActivity.java b/app/src/main/java/com/android/calendar/AllInOneActivity.java
+index 3e536bf2..da462007 100644
+--- a/app/src/main/java/com/android/calendar/AllInOneActivity.java
++++ b/app/src/main/java/com/android/calendar/AllInOneActivity.java
+@@ -535,17 +535,11 @@ public class AllInOneActivity extends AbstractCalendarActivity implements EventH
+             @Override
+             public void onClick(View v) {
+                 //Create new Event
+-                Time t = new Time();
+-                t.set(mController.getTime());
+-                t.setSecond(0);
+-                if (t.getMinute() > 30) {
+-                    t.setHour(t.getHour() + 1);
+-                    t.setMinute(0);
+-                } else if (t.getMinute() > 0 && t.getMinute() < 30) {
+-                    t.setMinute(30);
+-                }
++                boolean dateOnly = mCurrentView == ViewType.MONTH || mCurrentView == ViewType.AGENDA;
++                long start = os.osmium.calendar.Tidy.newEvent(
++                        mController.getTime(), dateOnly, Utils.getTimeZone(v.getContext(), null));
+                 mController.sendEventRelatedEvent(
+-                        this, EventType.CREATE_EVENT, -1, t.toMillis(), 0, 0, 0, -1);
++                        this, EventType.CREATE_EVENT, -1, start, 0, 0, 0, -1);
+             }
+         });
+     }
 diff --git a/app/src/main/java/com/android/calendar/CalendarApplication.java b/app/src/main/java/com/android/calendar/CalendarApplication.java
-index 0529181a..ef412316 100644
+index 0529181a..fe121ca0 100644
 --- a/app/src/main/java/com/android/calendar/CalendarApplication.java
 +++ b/app/src/main/java/com/android/calendar/CalendarApplication.java
 @@ -29,6 +29,7 @@ public class CalendarApplication extends Application {
@@ -59,6 +85,15 @@ index 0529181a..ef412316 100644
          mCurrentNightMode = getResources().getConfiguration().uiMode
                  & Configuration.UI_MODE_NIGHT_MASK;
  
+@@ -47,6 +48,8 @@ public class CalendarApplication extends Application {
+             preferences.edit().putInt(VERSION_KEY, SHARED_PREFS_VERSION).apply();
+         }
+ 
++        os.osmium.calendar.Tidy.settle(this);
++
+         // Save the version number, for upcoming 'What's new' screen.  This will be later be
+         // moved to that implementation.
+         Utils.setSharedPreference(this, GeneralPreferences.KEY_VERSION,
 diff --git a/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java b/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java
 index 9d9c2d01..02f1200c 100644
 --- a/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java
@@ -96,6 +131,20 @@ index 9d9c2d01..02f1200c 100644
          return date;
      }
  
+diff --git a/app/src/main/java/com/android/calendar/ColorChipView.java b/app/src/main/java/com/android/calendar/ColorChipView.java
+index 8c6221cd..20073ac1 100644
+--- a/app/src/main/java/com/android/calendar/ColorChipView.java
++++ b/app/src/main/java/com/android/calendar/ColorChipView.java
+@@ -97,7 +97,8 @@ public class ColorChipView extends View {
+             case DRAW_FADED:
+             case DRAW_FULL:
+                 mPaint.setStrokeWidth(mDefStrokeWidth);
+-                c.drawRect(0, 0, right, bottom, mPaint);
++                float round = Math.min(right, bottom) / 2f; // Osmium: a rounded bar
++                c.drawRoundRect(0, 0, right, bottom, round, round, mPaint);
+                 break;
+             case DRAW_BORDER:
+                 if (mBorderWidth <= 0) {
 diff --git a/app/src/main/java/com/android/calendar/DayView.java b/app/src/main/java/com/android/calendar/DayView.java
 index 3945ebcb..3a9af2b5 100644
 --- a/app/src/main/java/com/android/calendar/DayView.java
@@ -246,8 +295,99 @@ index 3945ebcb..3a9af2b5 100644
              }
              p.setAntiAlias(true);
          }
+diff --git a/app/src/main/java/com/android/calendar/Event.java b/app/src/main/java/com/android/calendar/Event.java
+index 70572635..7405bc78 100644
+--- a/app/src/main/java/com/android/calendar/Event.java
++++ b/app/src/main/java/com/android/calendar/Event.java
+@@ -94,6 +94,7 @@ public class Event implements Cloneable {
+             Events.GUESTS_CAN_MODIFY,        // 19
+             Instances.ALL_DAY + "=1 OR (" + Instances.END + "-" + Instances.BEGIN + ")>="
+                     + DateUtils.DAY_IN_MILLIS + " AS " + DISPLAY_AS_ALLDAY, // 20
++            Instances.CALENDAR_ID,           // 21
+     };
+     private static final String EVENTS_WHERE = DISPLAY_AS_ALLDAY + "=0";
+     private static final String ALLDAY_WHERE = DISPLAY_AS_ALLDAY + "=1";
+@@ -313,6 +314,7 @@ public class Event implements Cloneable {
+             return;
+         }
+ 
++        cEvents = os.osmium.calendar.Tidy.once(context, cEvents);
+         int count = cEvents.getCount();
+ 
+         if (count == 0) {
+diff --git a/app/src/main/java/com/android/calendar/EventInfoFragment.java b/app/src/main/java/com/android/calendar/EventInfoFragment.java
+index 5ef0fad8..2e0afc39 100644
+--- a/app/src/main/java/com/android/calendar/EventInfoFragment.java
++++ b/app/src/main/java/com/android/calendar/EventInfoFragment.java
+@@ -2577,7 +2577,7 @@ public class EventInfoFragment extends DialogFragment implements OnCheckedChange
+ 
+                     // Calendar display name
+                     String calendarName = mCalendarsCursor.getString(CALENDARS_INDEX_DISPLAY_NAME);
+-                    sb.append(calendarName);
++                    sb.append(os.osmium.calendar.Tidy.name(mContext, calendarName));
+ 
+                     // Show email account if display name is not unique and
+                     // display name != email
+diff --git a/app/src/main/java/com/android/calendar/agenda/AgendaAdapter.java b/app/src/main/java/com/android/calendar/agenda/AgendaAdapter.java
+index 278bbd85..f906f424 100644
+--- a/app/src/main/java/com/android/calendar/agenda/AgendaAdapter.java
++++ b/app/src/main/java/com/android/calendar/agenda/AgendaAdapter.java
+@@ -58,9 +58,6 @@ public class AgendaAdapter extends ResourceCursorAdapter {
+             notifyDataSetChanged();
+         }
+     };
+-    private float mScale;
+-    private int COLOR_CHIP_ALL_DAY_HEIGHT;
+-    private int COLOR_CHIP_HEIGHT;
+ 
+     public AgendaAdapter(Context context, int resource) {
+         super(context, resource, null);
+@@ -74,16 +71,6 @@ public class AgendaAdapter extends ResourceCursorAdapter {
+         mStringBuilder = new StringBuilder(50);
+         mFormatter = new Formatter(mStringBuilder, Locale.getDefault());
+ 
+-        COLOR_CHIP_ALL_DAY_HEIGHT = mResources.getInteger(R.integer.color_chip_all_day_height);
+-        COLOR_CHIP_HEIGHT = mResources.getInteger(R.integer.color_chip_height);
+-        if (mScale == 0) {
+-            mScale = mResources.getDisplayMetrics().density;
+-            if (mScale != 1) {
+-                COLOR_CHIP_ALL_DAY_HEIGHT *= mScale;
+-                COLOR_CHIP_HEIGHT *= mScale;
+-            }
+-        }
+-
+     }
+ 
+     @Override
+@@ -130,16 +117,6 @@ public class AgendaAdapter extends ResourceCursorAdapter {
+             }
+         }
+ 
+-        // Set the size of the color chip
+-        ViewGroup.LayoutParams params = holder.colorChip.getLayoutParams();
+-        if (allDay) {
+-            params.height = COLOR_CHIP_ALL_DAY_HEIGHT;
+-        } else {
+-            params.height = COLOR_CHIP_HEIGHT;
+-
+-        }
+-        holder.colorChip.setLayoutParams(params);
+-
+         // Deal with exchange events that the owner cannot respond to
+         int canRespond = cursor.getInt(AgendaWindowAdapter.INDEX_CAN_ORGANIZER_RESPOND);
+         if (canRespond == 0) {
+@@ -216,6 +193,9 @@ public class AgendaAdapter extends ResourceCursorAdapter {
+             whenString += " (" + displayName + ")";
+         }
+         when.setText(whenString);
++        // Osmium: the heading above already gives the date of an all-day event
++        when.setVisibility(allDay && cursor.getInt(AgendaWindowAdapter.INDEX_START_DAY)
++                == cursor.getInt(AgendaWindowAdapter.INDEX_END_DAY) ? View.GONE : View.VISIBLE);
+ 
+         // Where
+         String whereString = cursor.getString(AgendaWindowAdapter.INDEX_EVENT_LOCATION);
 diff --git a/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java b/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java
-index f1ef8651..f0fb2d8a 100644
+index f1ef8651..e27f00bf 100644
 --- a/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java
 +++ b/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java
 @@ -18,7 +18,6 @@ package com.android.calendar.agenda;
@@ -258,7 +398,25 @@ index f1ef8651..f0fb2d8a 100644
  import android.text.TextUtils;
  import android.text.format.DateUtils;
  import android.view.LayoutInflater;
-@@ -263,11 +262,11 @@ public class AgendaByDayAdapter extends BaseAdapter {
+@@ -194,6 +193,7 @@ public class AgendaByDayAdapter extends BaseAdapter {
+                 agendaDayView = mInflater.inflate(R.layout.agenda_day, parent, false);
+                 holder.dayView = (TextView) agendaDayView.findViewById(R.id.day);
+                 holder.dateView = (TextView) agendaDayView.findViewById(R.id.date);
++                holder.dateView.setTypeface(os.osmium.calendar.Osmium.dots(mContext));
+                 holder.julianDay = row.mDay;
+                 holder.grayed = false;
+                 agendaDayView.setTag(holder);
+@@ -234,6 +234,9 @@ public class AgendaByDayAdapter extends BaseAdapter {
+             }
+             holder.dayView.setText(dayViewText);
+             holder.dateView.setText(dateViewText);
++            holder.dateView.setTextColor(row.mDay == mTodayJulianDay
++                    ? os.osmium.calendar.Osmium.skin(mContext).getAccent()
++                    : os.osmium.calendar.Osmium.skin(mContext).getFg());
+ 
+             // Set the background of the view, it is grayed for day that are in the past and today
+             if (row.mDay > mTodayJulianDay) {
+@@ -263,11 +266,11 @@ public class AgendaByDayAdapter extends BaseAdapter {
              if ((!allDay && row.mEventStartTimeMilli <= System.currentTimeMillis()) ||
                      (allDay && row.mDay <= mTodayJulianDay)) {
                  itemView.setBackgroundResource(DynamicThemeKt.getDrawableId(mContext, "agenda_item_bg_secondary"));
@@ -272,10 +430,173 @@ index f1ef8651..f0fb2d8a 100644
                  holder.grayed = false;
              }
              holder.julianDay = row.mDay;
+diff --git a/app/src/main/java/com/android/calendar/agenda/AgendaWindowAdapter.java b/app/src/main/java/com/android/calendar/agenda/AgendaWindowAdapter.java
+index 2a8f068a..e14402e7 100644
+--- a/app/src/main/java/com/android/calendar/agenda/AgendaWindowAdapter.java
++++ b/app/src/main/java/com/android/calendar/agenda/AgendaWindowAdapter.java
+@@ -119,6 +119,7 @@ public class AgendaWindowAdapter extends BaseAdapter
+             Instances.OWNER_ACCOUNT, // 15
+             Instances.CAN_ORGANIZER_RESPOND, // 16
+             Instances.EVENT_TIMEZONE, // 17
++            Instances.CALENDAR_ID, // 18
+     };
+     // Listview may have a bug where the index/position is not consistent when there's a header.
+     // position == positionInListView - OFF_BY_ONE_BUG
+@@ -1103,6 +1104,7 @@ public class AgendaWindowAdapter extends BaseAdapter
+                 return;
+             }
+ 
++            cursor = os.osmium.calendar.Tidy.once(mContext, cursor);
+             // Notify Listview of changes and update position
+             int cursorSize = cursor.getCount();
+             if (cursorSize > 0 || mAdapterInfos.isEmpty() || data.queryType == QUERY_TYPE_CLEAN) {
+diff --git a/app/src/main/java/com/android/calendar/alerts/AlertReceiver.java b/app/src/main/java/com/android/calendar/alerts/AlertReceiver.java
+index 58a58a33..325ce288 100644
+--- a/app/src/main/java/com/android/calendar/alerts/AlertReceiver.java
++++ b/app/src/main/java/com/android/calendar/alerts/AlertReceiver.java
+@@ -379,7 +379,7 @@ public class AlertReceiver extends BroadcastReceiver {
+             notificationBuilder.setChannelId(UtilsKt.channelId(notificationInfos.get(0).calendarId));
+         }
+         notificationBuilder.setContentText(digestTitle);
+-        notificationBuilder.setSmallIcon(R.drawable.stat_notify_calendar_multiple);
++        notificationBuilder.setSmallIcon(R.drawable.stat_notify_calendar_events);
+         notificationBuilder.setContentIntent(pendingClickIntent);
+         notificationBuilder.setDeleteIntent(pendingDeleteIntent);
+         String nEventsStr = res.getQuantityString(R.plurals.Nevents, numEvents, numEvents);
+diff --git a/app/src/main/java/com/android/calendar/alerts/AlertService.java b/app/src/main/java/com/android/calendar/alerts/AlertService.java
+index 6dcdbb44..fec355ee 100644
+--- a/app/src/main/java/com/android/calendar/alerts/AlertService.java
++++ b/app/src/main/java/com/android/calendar/alerts/AlertService.java
+@@ -287,6 +287,10 @@ public class AlertService {
+                       + ", notificationId:" + AlertUtils.EXPIRED_GROUP_NOTIFICATION_ID);
+           }
+ 
++            for (NotificationInfo info : lowPriorityEvents) {
++                nextRefreshTime = Math.min(nextRefreshTime, getNextRefreshTime(info, currentTime));
++            }
++
+             // Post the new notification for the group.
+             nm.notify(context, AlertUtils.EXPIRED_GROUP_NOTIFICATION_ID, notification);
+         } else {
+@@ -422,6 +426,10 @@ public class AlertService {
+         if (endAdjustedForAllDay > currentTime && endAdjustedForAllDay > gracePeriodCutoff) {
+             nextRefreshTime = Math.min(nextRefreshTime, endAdjustedForAllDay);
+         }
++        // Osmium: and when the reminder has to go
++        if (info.goneMillis > currentTime) {
++            nextRefreshTime = Math.min(nextRefreshTime, info.goneMillis);
++        }
+         return nextRefreshTime;
+     }
+ 
+@@ -454,6 +462,8 @@ public class AlertService {
+         ContentResolver cr = context.getContentResolver();
+         HashMap<Long, NotificationInfo> eventIds = new HashMap<Long, NotificationInfo>();
+         int numFired = 0;
++        final boolean once = os.osmium.calendar.Tidy.showsOnce(context);
++        HashMap<String, NotificationInfo> shown = new HashMap<>();
+         try {
+             while (alertCursor.moveToNext()) {
+                 final long alertId = alertCursor.getLong(ALERT_INDEX_ID);
+@@ -517,13 +527,6 @@ public class AlertService {
+                 int newState = -1;
+                 boolean newAlert = false;
+ 
+-                // Uncomment for the behavior of clearing out alerts after the
+-                // events ended. b/1880369
+-                //
+-                // if (endTime < currentTime) {
+-                //     newState = CalendarAlerts.DISMISSED;
+-                // } else
+-
+                 // Remove declined events
+                 boolean sendAlert = !declined;
+                 // Check for experimental reminder settings.
+@@ -532,6 +535,15 @@ public class AlertService {
+                     // the alert if you've responded to the event.
+                     sendAlert = sendAlert && responded;
+                 }
++                // Osmium: nothing to remind of once the event is over
++                sendAlert = sendAlert
++                        && os.osmium.calendar.Tidy.reminderEnds(endTime, alarmTime, allDay) > currentTime;
++                // Osmium: one reminder for an event that several calendars hold
++                final String same = os.osmium.calendar.Tidy.key(eventName, beginTime, endTime, allDay);
++                if (sendAlert && once && !TextUtils.isEmpty(eventName)) {
++                    NotificationInfo other = shown.get(same);
++                    sendAlert = other == null || other.calendarId == calendarId;
++                }
+                 if (sendAlert) {
+                     if (state == CalendarAlerts.STATE_SCHEDULED || newAlertOverride) {
+                         newState = CalendarAlerts.STATE_FIRED;
+@@ -591,6 +603,9 @@ public class AlertService {
+                 // TODO: Prefer accepted events in case of ties.
+                 NotificationInfo newInfo = new NotificationInfo(eventName, location,
+                         description, beginTime, endTime, eventId, calendarId, allDay, newAlert);
++                newInfo.goneMillis =
++                        os.osmium.calendar.Tidy.reminderEnds(endTime, alarmTime, allDay);
++                shown.put(same, newInfo);
+ 
+                 // Adjust for all day events to ensure the right bucket.  Don't use the 1/4 event
+                 // duration grace period for these.
+@@ -994,6 +1009,7 @@ public class AlertService {
+         long calendarId;
+         boolean allDay;
+         boolean newAlert;
++        long goneMillis; // Osmium: when there is nothing left to remind of
+ 
+         NotificationInfo(String eventName, String location, String description, long startMillis,
+                          long endMillis, long eventId, long calendarId, boolean allDay, boolean newAlert) {
+diff --git a/app/src/main/java/com/android/calendar/alerts/Utils.kt b/app/src/main/java/com/android/calendar/alerts/Utils.kt
+index 30ba68d1..f812ed8e 100644
+--- a/app/src/main/java/com/android/calendar/alerts/Utils.kt
++++ b/app/src/main/java/com/android/calendar/alerts/Utils.kt
+@@ -66,7 +66,7 @@ fun createPerCalendarChannels(context: Context, nm: NotificationManager) {
+     val channels = calendars.map {
+         NotificationChannel(
+             channelId(it.id),
+-            if (it.displayName.isNullOrBlank()) context.getString(R.string.preferences_calendar_no_display_name) else it.displayName,
++            if (it.displayName.isNullOrBlank()) context.getString(R.string.preferences_calendar_no_display_name) else os.osmium.calendar.Tidy.name(context, it.displayName),
+             NotificationManager.IMPORTANCE_HIGH
+         ).apply {
+             enableLights(true)
+diff --git a/app/src/main/java/com/android/calendar/event/EditEventView.java b/app/src/main/java/com/android/calendar/event/EditEventView.java
+index 342eb0a1..d892671b 100644
+--- a/app/src/main/java/com/android/calendar/event/EditEventView.java
++++ b/app/src/main/java/com/android/calendar/event/EditEventView.java
+@@ -1805,12 +1805,15 @@ public class EditEventView implements View.OnClickListener, DialogInterface.OnCa
+             TextView name = (TextView) view.findViewById(R.id.calendar_name);
+             if (name != null) {
+                 String displayName = cursor.getString(nameColumn);
+-                name.setText(displayName);
++                name.setText(os.osmium.calendar.Tidy.name(context, displayName));
+ 
+                 TextView accountName = (TextView) view.findViewById(R.id.account_name);
+                 if (accountName != null) {
+-                    accountName.setText(cursor.getString(ownerColumn));
+-                    accountName.setVisibility(TextView.VISIBLE);
++                    // Osmium: the address once, not twice
++                    String owner = cursor.getString(ownerColumn);
++                    accountName.setText(os.osmium.calendar.Tidy.name(context, owner));
++                    accountName.setVisibility(TextUtils.isEmpty(owner)
++                            || owner.equalsIgnoreCase(displayName) ? View.GONE : View.VISIBLE);
+                 }
+             }
+         }
 diff --git a/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java b/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java
-index e20ffe40..b3b43b26 100644
+index e20ffe40..7a23f109 100644
 --- a/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java
 +++ b/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java
+@@ -98,8 +98,8 @@ public class MonthWeekEventsView extends SimpleWeekView {
+     private static int mEventSquareWidth = 3;
+     private static int mEventSquareHeight = 10;
+     private static int mEventSquareBorder = 0;
+-    private static int mEventLinePadding = 2;
+-    private static int mEventRightPadding = 4;
++    private static int mEventLinePadding = 3;
++    private static int mEventRightPadding = 3;
+     private static int mEventBottomPadding = 1;
+     private static int mTodayHighlightWidth = 2;
+     private static int mSpacingWeekNumber = 0;
 @@ -161,6 +161,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
      private int mAnimateTodayAlpha = 0;
      private ObjectAnimator mTodayAnimator = null;
@@ -298,7 +619,7 @@ index e20ffe40..b3b43b26 100644
  
          mEventPaint = new TextPaint();
 -        mEventPaint.setFakeBoldText(true);
-+        mEventPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), true));
++        mEventPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), false));
          mEventPaint.setAntiAlias(true);
          mEventPaint.setTextSize(mTextSizeEventTitle);
          mEventPaint.setColor(mMonthEventColor);
@@ -307,7 +628,7 @@ index e20ffe40..b3b43b26 100644
  
          mDeclinedEventPaint = new TextPaint();
 -        mDeclinedEventPaint.setFakeBoldText(true);
-+        mDeclinedEventPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), true));
++        mDeclinedEventPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), false));
          mDeclinedEventPaint.setAntiAlias(true);
          mDeclinedEventPaint.setTextSize(mTextSizeEventTitle);
          mDeclinedEventPaint.setColor(mMonthDeclinedEventColor);
@@ -411,18 +732,63 @@ index e20ffe40..b3b43b26 100644
              canvas.drawText(mDayNumbers[i], x, y, mMonthNumPaint);
              if (isBold) {
                  mMonthNumPaint.setFakeBoldText(isBold = false);
-@@ -1551,7 +1529,9 @@ public class MonthWeekEventsView extends SimpleWeekView {
+@@ -1325,7 +1303,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+ 
+     protected class AllDayBoundariesSetter extends BoundariesSetter {
+         public AllDayBoundariesSetter(DayBoxBoundaries boxBoundaries) {
+-            super(boxBoundaries, mBorderSpace, 0);
++            super(boxBoundaries, mBorderSpace, mEventSquareWidth + mEventRightPadding - mBorderSpace);
+         }
+         @Override
+         public void setRectangle(int spanningDays, int numberOfLines) {
+@@ -1333,7 +1311,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+             // than 1 draws outside the specified bounds.  (We don't adjust the left edge, since
+             // we want to match the existing appearance of the "event square".)
+             r.left = mBoxBoundaries.getX();
+-            r.right = mBoxBoundaries.getRightEdge(spanningDays) - mStrokeWidthAdj;
++            r.right = mBoxBoundaries.getRightEdge(spanningDays) - mStrokeWidthAdj - mEventSquareWidth / 2;
+             r.top = mBoxBoundaries.getY() + mStrokeWidthAdj;
+             r.bottom = mBoxBoundaries.getY() + mEventHeight * numberOfLines + mBorderSpace * 2 - mStrokeWidthAdj;
+         }
+@@ -1551,7 +1529,17 @@ public class MonthWeekEventsView extends SimpleWeekView {
              mEventSquarePaint.setColor(getRectangleColor());
              mEventSquarePaint.setAlpha(Utils.getEventStatusAlpha(mEvent.status,
                      mEventSquarePaint.getAlpha()));
 -            canvas.drawRect(r, mEventSquarePaint);
-+            float round = Math.min(r.width(), r.height()) / 3f; // Osmium: soft corners
++            // Osmium: a thin bar in the event's colour, and a faint wash of it behind an all-day event
++            float round = mEventSquareWidth / 2f;
 +            mEventSquarePaint.setAntiAlias(true);
++            if (mEvent.drawAsAllday() && !isAttendeeStatusInvited()) {
++                int full = mEventSquarePaint.getColor();
++                mEventSquarePaint.setAlpha(mEventSquarePaint.getAlpha() / 4);
++                canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, round, round, mEventSquarePaint);
++                mEventSquarePaint.setColor(full);
++                r.right = r.left + mEventSquareWidth;
++            }
 +            canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, round, round, mEventSquarePaint);
          }
  
          protected int getAvailableSpaceForText(int spanningDays) {
-@@ -1733,7 +1713,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+@@ -1607,16 +1595,10 @@ public class MonthWeekEventsView extends SimpleWeekView {
+ 
+             TextPaint paint;
+ 
+-            if (!isAttendeeStatusInvited() && mEvent.drawAsAllday()){
+-                // Text color needs to contrast with solid background.
+-                // Make a copy of mSolidBackgroundEventPaint to apply the adaptive text color
+-                TextPaint mEventTextPaint = new TextPaint(mSolidBackgroundEventPaint);
+-                mEventTextPaint.setColor(Utils.getAdaptiveTextColor(mContext, mEventTextPaint.getColor(), mEvent.color));
+-                paint = mEventTextPaint;
+-            } else if (isDeclined()) {
++            if (isDeclined()) {
+                 // Use "declined event" color.
+                 paint = mDeclinedEventPaint;
+-            } else if (mEvent.drawAsAllday()) {
++            } else if (isAttendeeStatusInvited() && mEvent.drawAsAllday()) {
+                 // Text inside frame is same color as frame.
+                 mFramedEventPaint.setColor(getRectangleColor());
+                 paint = mFramedEventPaint;
+@@ -1733,7 +1715,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
          mEventExtrasPaint.setAntiAlias(true);
          mEventExtrasPaint.setFakeBoldText(true);
          canvas.drawText(String.format(text, remainingEvents), x, y, mEventExtrasPaint);
@@ -431,6 +797,32 @@ index e20ffe40..b3b43b26 100644
      }
  
      /**
+diff --git a/app/src/main/java/com/android/calendar/selectcalendars/SelectCalendarsSimpleAdapter.java b/app/src/main/java/com/android/calendar/selectcalendars/SelectCalendarsSimpleAdapter.java
+index e72efecf..1b6cbbcb 100644
+--- a/app/src/main/java/com/android/calendar/selectcalendars/SelectCalendarsSimpleAdapter.java
++++ b/app/src/main/java/com/android/calendar/selectcalendars/SelectCalendarsSimpleAdapter.java
+@@ -179,7 +179,7 @@ public class SelectCalendarsSimpleAdapter extends BaseAdapter implements ListAda
+         int color = Utils.getDisplayColorFromColor(view.getContext(), mData[position].color);
+ 
+         TextView calendarName = (TextView) view.findViewById(R.id.calendar);
+-        calendarName.setText(name);
++        calendarName.setText(os.osmium.calendar.Tidy.name(view.getContext(), name));
+ 
+         View colorView = view.findViewById(R.id.color);
+         colorView.setBackgroundColor(color);
+diff --git a/app/src/main/java/com/android/calendar/settings/CalendarPreferences.kt b/app/src/main/java/com/android/calendar/settings/CalendarPreferences.kt
+index b97af4f0..4f73b0f5 100644
+--- a/app/src/main/java/com/android/calendar/settings/CalendarPreferences.kt
++++ b/app/src/main/java/com/android/calendar/settings/CalendarPreferences.kt
+@@ -101,7 +101,7 @@ class CalendarPreferences : PreferenceFragmentCompat() {
+     override fun onActivityCreated(savedInstanceState: Bundle?) {
+         super.onActivityCreated(savedInstanceState)
+         val displayName = preferenceManager.preferenceDataStore!!.getString(DISPLAY_NAME_KEY, null)
+-        activity?.title = if (displayName.isNullOrBlank()) getString(R.string.preferences_calendar_no_display_name) else displayName
++        activity?.title = if (displayName.isNullOrBlank()) getString(R.string.preferences_calendar_no_display_name) else os.osmium.calendar.Tidy.name(requireContext(), displayName)
+     }
+ 
+     private fun populatePreferences() {
 diff --git a/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt b/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt
 index 96cfaf41..bdc314e6 100644
 --- a/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt
@@ -457,6 +849,140 @@ index 96cfaf41..bdc314e6 100644
          const val DEFAULT_DETAILED_VIEW = CalendarController.ViewType.DAY
          const val DEFAULT_SHOW_WEEK_NUM = false
          // This should match the XML file.
+diff --git a/app/src/main/java/com/android/calendar/settings/MainListPreferences.kt b/app/src/main/java/com/android/calendar/settings/MainListPreferences.kt
+index e90c2751..f5b91b97 100644
+--- a/app/src/main/java/com/android/calendar/settings/MainListPreferences.kt
++++ b/app/src/main/java/com/android/calendar/settings/MainListPreferences.kt
+@@ -31,6 +31,8 @@ import androidx.preference.PreferenceCategory
+ import androidx.preference.PreferenceFragmentCompat
+ import androidx.preference.PreferenceScreen
+ import com.android.calendar.persistence.Calendar
++import os.osmium.calendar.Osmium
++import os.osmium.calendar.Tidy
+ import ws.xsoh.etar.R
+ 
+ 
+@@ -39,6 +41,7 @@ class MainListPreferences : PreferenceFragmentCompat() {
+     private lateinit var mainListViewModel: MainListViewModel
+ 
+     private var currentCalendars = mutableSetOf<Long>()
++    private val opened = mutableSetOf<String>()
+ 
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         val context = preferenceManager.context
+@@ -76,13 +79,14 @@ class MainListPreferences : PreferenceFragmentCompat() {
+             if (accountCategory == null) {
+                 accountCategory = PreferenceCategory(requireContext()).apply {
+                     key = accountCategoryUniqueKey
+-                    title = calendar.accountName
++                    title = Tidy.name(requireContext(), calendar.accountName)
+                     icon = ContextCompat.getDrawable(requireContext(), R.drawable.outline_account_circle)
+                     order = if (calendar.isLocal) 10 else 11 // show offline calendar first
+                     isOrderingAsAdded = false // use alphabetic ordering for children
+                 }
+                 screen.addPreference(accountCategory)
+             }
++            accountCategory.summary = Tidy.sync(requireContext(), calendar.accountName, calendar.accountType)
+ 
+             // add preference per calendar if not already present
+             val calendarUniqueKey = "calendar_preference_${calendar.id}"
+@@ -93,9 +97,9 @@ class MainListPreferences : PreferenceFragmentCompat() {
+             }
+             calendarPreference.apply {
+                 key = calendarUniqueKey
+-                title = if (calendar.displayName.isNullOrBlank()) getString(R.string.preferences_calendar_no_display_name) else calendar.displayName
++                title = if (calendar.displayName.isNullOrBlank()) getString(R.string.preferences_calendar_no_display_name) else Tidy.name(requireContext(), calendar.displayName)
+                 fragment = CalendarPreferences::class.java.name
+-                order = if (calendar.isPrimary) 1 else 2 // primary calendar is first, others are alphabetically ordered below
++                order = if (!calendar.syncEvents) 4 else if (calendar.isPrimary) 1 else 2 // primary calendar is first, others are alphabetically ordered below
+                 icon = getCalendarIcon(calendar.color, calendar.visible, calendar.syncEvents)
+                 summary = getCalendarSummary(calendar.visible, calendar.syncEvents)
+             }
+@@ -103,6 +107,8 @@ class MainListPreferences : PreferenceFragmentCompat() {
+             calendarPreference.extras.putLong(CalendarPreferences.ARG_CALENDAR_ID, calendar.id)
+         }
+ 
++        foldNotSynced(screen, allCalendars)
++
+         // remove preferences for calendars no longer existing
+         val calendarsToDelete = currentCalendars.subtract(newCalendars)
+         calendarsToDelete.forEach {
+@@ -127,6 +133,42 @@ class MainListPreferences : PreferenceFragmentCompat() {
+         currentCalendars = newCalendars
+     }
+ 
++    /** Osmium: the calendars that are not synced go under one line, closed until it is tapped. */
++    private fun foldNotSynced(screen: PreferenceScreen, allCalendars: List<Calendar>) {
++        for ((account, calendars) in allCalendars.groupBy { "${it.accountName}_${it.accountType}" }) {
++            val category = screen.findPreference<PreferenceCategory>("account_category_$account") ?: continue
++            val rest = calendars.filter { !it.syncEvents }
++            val foldKey = "not_synced_$account"
++            var fold = screen.findPreference<Preference>(foldKey)
++            if (rest.isEmpty()) {
++                fold?.let { category.removePreference(it) }
++            } else {
++                if (fold == null) {
++                    fold = Preference(requireContext()).apply {
++                        key = foldKey
++                        order = 3
++                        isPersistent = false
++                        icon = ContextCompat.getDrawable(requireContext(), R.drawable.ic_sync_off_light)?.mutate()?.apply {
++                            setColorFilter(Osmium.skin(requireContext()).mute, Mode.SRC_IN)
++                        }
++                        setOnPreferenceClickListener {
++                            if (!opened.remove(foldKey)) opened.add(foldKey)
++                            mainListViewModel.getCalendarsOrderedByAccount().value?.let { now -> foldNotSynced(screen, now) }
++                            true
++                        }
++                    }
++                    category.addPreference(fold)
++                }
++                fold.title = resources.getQuantityString(R.plurals.osmium_not_synced, rest.size, rest.size)
++                fold.setSummary(if (foldKey in opened) R.string.osmium_not_synced_close else R.string.osmium_not_synced_open)
++            }
++            for (calendar in calendars) {
++                screen.findPreference<Preference>("calendar_preference_${calendar.id}")?.isVisible =
++                    calendar.syncEvents || foldKey in opened
++            }
++        }
++    }
++
+     private fun getCalendarSummary(visible: Boolean, syncEvents: Boolean): String {
+         return if (!syncEvents) {
+             getString(R.string.preferences_list_calendar_summary_sync_off)
+@@ -181,9 +223,14 @@ class MainListPreferences : PreferenceFragmentCompat() {
+             true
+         }
+         screen.addPreference(generalPreference)
+-        screen.addPreference(addCaldavPreference)
+-        screen.addPreference(addEtesyncPreference)
+-        screen.addPreference(addOfflinePreference)
++        val add = PreferenceCategory(requireContext()).apply {
++            title = getString(R.string.osmium_add_calendar)
++            order = 100
++        }
++        screen.addPreference(add)
++        add.addPreference(addOfflinePreference)
++        add.addPreference(addCaldavPreference)
++        add.addPreference(addEtesyncPreference)
+     }
+ 
+     private fun addOfflineCalendar() {
+diff --git a/app/src/main/java/com/android/calendar/settings/ViewDetailsPreferences.kt b/app/src/main/java/com/android/calendar/settings/ViewDetailsPreferences.kt
+index d60ed77d..ae1a558e 100644
+--- a/app/src/main/java/com/android/calendar/settings/ViewDetailsPreferences.kt
++++ b/app/src/main/java/com/android/calendar/settings/ViewDetailsPreferences.kt
+@@ -159,8 +159,8 @@ class ViewDetailsPreferences : PreferenceFragmentCompat() {
+         private const val KEY_DISPLAY_TIME_H_PREF = "pref_display_time_horizontal"
+         private const val KEY_DISPLAY_LOCATION_V_PREF = "pref_display_location_vertical"
+         private const val KEY_DISPLAY_LOCATION_H_PREF = "pref_display_location_horizontal"
+-        private const val KEY_MAX_NUMBER_OF_LINES_V_PREF = "pref_number_of_lines_vertical"
+-        private const val KEY_MAX_NUMBER_OF_LINES_H_PREF = "pref_number_of_lines_horizontal"
++        const val KEY_MAX_NUMBER_OF_LINES_V_PREF = "pref_number_of_lines_vertical"
++        const val KEY_MAX_NUMBER_OF_LINES_H_PREF = "pref_number_of_lines_horizontal"
+ 
+         private val LANDSCAPE_PREFS = PreferenceKeys(KEY_DISPLAY_TIME_H_PREF, KEY_DISPLAY_LOCATION_H_PREF, KEY_MAX_NUMBER_OF_LINES_H_PREF)
+         private val PORTRAIT_PREFS = PreferenceKeys(KEY_DISPLAY_TIME_V_PREF, KEY_DISPLAY_LOCATION_V_PREF, KEY_MAX_NUMBER_OF_LINES_V_PREF)
 diff --git a/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt b/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt
 index 89f06eb1..55fdfaf4 100644
 --- a/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt
@@ -578,10 +1104,27 @@ index bd7e2011..cece653e 100644
              // Attach to list of events
              views.setRemoteAdapter(R.id.events_list, updateIntent);
 diff --git a/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java b/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java
-index fbf4f25a..94ccd725 100644
+index fbf4f25a..d8a69716 100644
 --- a/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java
 +++ b/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java
-@@ -301,6 +301,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+@@ -71,6 +71,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+         Instances.DISPLAY_COLOR,
+         Instances.SELF_ATTENDEE_STATUS,
+         Instances.STATUS,
++        Instances.CALENDAR_ID,
+     };
+     static final int INDEX_ALL_DAY = 0;
+     static final int INDEX_BEGIN = 1;
+@@ -248,7 +249,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+             try {
+                 cursor = mContext.getContentResolver().query(uri, EVENT_PROJECTION, selection, null, EVENT_SORT_ORDER);
+                 if (cursor != null) {
+-                    mModel = buildAppWidgetModel(mContext, cursor, tz);
++                    mModel = buildAppWidgetModel(mContext, os.osmium.calendar.Tidy.once(mContext, cursor), tz);
+                 }
+             } catch (Exception e) {
+                 Log.e(TAG, "Error loading events for widget " + mAppWidgetId, e);
+@@ -301,6 +302,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
              if (mModel.mEventInfos.isEmpty() || mModel.mRowInfos.isEmpty()) {
                  RemoteViews views = new RemoteViews(mContext.getPackageName(),
                          R.layout.appwidget_no_events);
@@ -589,7 +1132,7 @@ index fbf4f25a..94ccd725 100644
                  final Intent intent = CalendarAppWidgetProvider.getLaunchFillInIntent(mContext, 0,
                          0, 0, false);
                  views.setOnClickFillInIntent(R.id.appwidget_no_events, intent);
-@@ -313,6 +314,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+@@ -313,6 +315,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
                          R.layout.appwidget_day);
                  DayInfo dayInfo = mModel.mDayInfos.get(rowInfo.mIndex);
                  updateTextView(views, R.id.date, View.VISIBLE, dayInfo.mDayLabel);
@@ -597,7 +1140,7 @@ index fbf4f25a..94ccd725 100644
                  return views;
              } else {
                  RemoteViews views;
-@@ -329,11 +331,9 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+@@ -329,11 +332,9 @@ public class CalendarAppWidgetService extends RemoteViewsService {
  
                  final long now = System.currentTimeMillis();
                  if (!eventInfo.allDay && eventInfo.start <= now && now <= eventInfo.end) {
@@ -611,11 +1154,45 @@ index fbf4f25a..94ccd725 100644
                  }
  
                  if (!eventInfo.allDay) {
+@@ -547,7 +548,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+                 // Copy it to a local static cursor.
+                 MatrixCursor matrixCursor = Utils.matrixCursorFromCursor(cursor);
+                 try {
+-                    mModel = buildAppWidgetModel(mContext, matrixCursor, tz);
++                    mModel = buildAppWidgetModel(mContext, os.osmium.calendar.Tidy.once(mContext, matrixCursor), tz);
+                 } finally {
+                     if (matrixCursor != null) {
+                         matrixCursor.close();
+diff --git a/app/src/main/java/com/android/calendar/widget/CalendarWidgetConfigureActivity.kt b/app/src/main/java/com/android/calendar/widget/CalendarWidgetConfigureActivity.kt
+index 93edd268..d28a2a7a 100644
+--- a/app/src/main/java/com/android/calendar/widget/CalendarWidgetConfigureActivity.kt
++++ b/app/src/main/java/com/android/calendar/widget/CalendarWidgetConfigureActivity.kt
+@@ -122,8 +122,8 @@ class CalendarWidgetConfigureActivity : AppCompatActivity() {
+ 
+                 while (cursor.moveToNext()) {
+                     val id = cursor.getLong(idCol)
+-                    val name = cursor.getString(nameCol) ?: ""
+-                    val account = cursor.getString(accountCol) ?: ""
++                    val name = os.osmium.calendar.Tidy.name(this, cursor.getString(nameCol)) ?: ""
++                    val account = os.osmium.calendar.Tidy.name(this, cursor.getString(accountCol)) ?: ""
+                     val rawColor = cursor.getInt(colorCol)
+                     val displayColor = Utils.getDisplayColorFromColor(this, rawColor)
+                     val visible = cursor.getInt(visibleCol) == 1
 diff --git a/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java b/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java
-index 9dcc19ad..19f0fe2e 100644
+index 9dcc19ad..eab19944 100644
 --- a/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java
 +++ b/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java
-@@ -162,10 +162,7 @@ public class MonthAppWidgetService extends RemoteViewsService {
+@@ -60,6 +60,9 @@ public class MonthAppWidgetService extends RemoteViewsService {
+                 Instances.TITLE,
+                 Instances.END_DAY,
+                 Instances.ALL_DAY,
++                Instances.BEGIN,
++                Instances.END,
++                Instances.CALENDAR_ID,
+         };
+         private static final int INDEX_START_DAY = 0;
+         private static final int INDEX_DISPLAY_COLOR = 1;
+@@ -162,10 +165,7 @@ public class MonthAppWidgetService extends RemoteViewsService {
  
              // Set text color based on current month / today status
              if (cell.isToday) {
@@ -627,11 +1204,29 @@ index 9dcc19ad..19f0fe2e 100644
              } else if (cell.isCurrentMonth) {
                  views.setTextColor(R.id.month_cell_day,
                          DynamicThemeKt.getColor(mContext, "month_day_number"));
+@@ -380,6 +380,7 @@ public class MonthAppWidgetService extends RemoteViewsService {
+             try {
+                 cursor = mContext.getContentResolver().query(uri, INSTANCES_PROJECTION,
+                         selection, null, SORT_ORDER);
++                cursor = os.osmium.calendar.Tidy.once(mContext, cursor);
+                 if (cursor != null) {
+                     while (cursor.moveToNext()) {
+                         int eventStartDay = cursor.getInt(INDEX_START_DAY);
 diff --git a/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java b/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java
-index f7258a8b..d7eb0e70 100644
+index f7258a8b..02391fe9 100644
 --- a/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java
 +++ b/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java
-@@ -151,10 +151,7 @@ public class WeekAppWidgetService extends RemoteViewsService {
+@@ -62,6 +62,9 @@ public class WeekAppWidgetService extends RemoteViewsService {
+                 Instances.START_DAY,
+                 Instances.END_DAY,
+                 Instances.SELF_ATTENDEE_STATUS,
++                Instances.BEGIN,
++                Instances.END,
++                Instances.CALENDAR_ID,
+         };
+         private static final int INDEX_TITLE = 0;
+         private static final int INDEX_DISPLAY_COLOR = 1;
+@@ -151,10 +154,7 @@ public class WeekAppWidgetService extends RemoteViewsService {
  
              // Set text color based on today status
              if (day.isToday) {
@@ -643,6 +1238,14 @@ index f7258a8b..d7eb0e70 100644
              } else {
                  views.setTextColor(R.id.week_cell_day,
                          DynamicThemeKt.getColor(mContext, "month_day_number"));
+@@ -354,6 +354,7 @@ public class WeekAppWidgetService extends RemoteViewsService {
+             try {
+                 cursor = mContext.getContentResolver().query(uri, INSTANCES_PROJECTION,
+                         selection, null, SORT_ORDER);
++                cursor = os.osmium.calendar.Tidy.once(mContext, cursor);
+                 if (cursor != null) {
+                     while (cursor.moveToNext()) {
+                         String title = cursor.getString(INDEX_TITLE);
 diff --git a/app/src/main/res/color/preference_material_switch_color.xml b/app/src/main/res/color/preference_material_switch_color.xml
 index 21f56169..42f4088a 100644
 --- a/app/src/main/res/color/preference_material_switch_color.xml
@@ -667,6 +1270,133 @@ index 8e2e29b1..5357500c 100644
      <item android:state_enabled="false"
            android:color="@color/done_text_color_disabled"/>
      <item
+diff --git a/app/src/main/res/drawable/stat_notify_calendar_events.xml b/app/src/main/res/drawable/stat_notify_calendar_events.xml
+index 64be285e..57856a18 100644
+--- a/app/src/main/res/drawable/stat_notify_calendar_events.xml
++++ b/app/src/main/res/drawable/stat_notify_calendar_events.xml
+@@ -1,12 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: Osmium
++     SPDX-License-Identifier: GPL-3.0-only
++-->
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:tint="#ffffff"
+-    android:height="24dp"
+-    android:viewportHeight="24.342"
+-    android:viewportWidth="24.342"
+-    android:width="24dp">
+-
+-    <path
+-        android:fillColor="#FF000000"
+-        android:pathData="M3.046,0.065C1.362,0.065 0.006,1.421 0.006,3.105v18.2c0,1.684 1.355,3.039 3.039,3.039h18.261c1.684,0 3.039,-1.355 3.039,-3.039v-18.2c0,-1.684 -1.355,-3.039 -3.039,-3.039h-2.562v0.53a1.62,1.62 0,0 1,0.647 1.312c0,0.874 -0.658,1.582 -1.468,1.582s-1.467,-0.708 -1.467,-1.582a1.62,1.62 0,0 1,0.647 -1.312v-0.53L7.186,0.066v0.53a1.62,1.62 0,0 1,0.648 1.312c0,0.874 -0.658,1.582 -1.468,1.582s-1.468,-0.708 -1.468,-1.582A1.62,1.62 0,0 1,5.547 0.596v-0.53zM3.268,6.895h17.956c0.337,0 0.608,0.271 0.608,0.608v13.654c0,0.337 -0.271,0.608 -0.608,0.608L3.268,21.765c-0.337,0 -0.608,-0.271 -0.608,-0.608L2.66,7.504c0,-0.337 0.271,-0.608 0.608,-0.608zM16.113,9.862c-1.103,0 -1.953,0.403 -2.551,1.209s-0.898,1.944 -0.898,3.427 0.3,2.622 0.898,3.427 1.448,1.202 2.551,1.202 1.948,-0.401 2.546,-1.202 0.897,-1.948 0.897,-3.427 -0.299,-2.626 -0.897,-3.427 -1.447,-1.209 -2.546,-1.209zM7.751,9.863c-0.404,0 -0.815,0.03 -1.234,0.096a9.3,9.3 0,0 0,-1.267 0.287v1.687a5.5,5.5 0,0 1,1.06 -0.371c0.355,-0.084 0.707,-0.126 1.055,-0.126 0.471,0 0.835,0.093 1.093,0.28s0.387,0.452 0.387,0.795c0,0.371 -0.132,0.649 -0.398,0.832s-0.67,0.269 -1.212,0.269h-0.908v1.483h0.863c0.609,0 1.07,0.105 1.38,0.317s0.471,0.515 0.471,0.922c0,0.395 -0.153,0.698 -0.459,0.909s-0.741,0.318 -1.313,0.318c-0.385,0 -0.778,-0.054 -1.178,-0.162s-0.796,-0.276 -1.2,-0.491v1.776a7.75,7.75 0,0 0,1.279 0.33c0.434,0.076 0.866,0.113 1.296,0.113 1.219,0 2.145,-0.229 2.781,-0.688s0.954,-1.137 0.954,-2.022c0,-0.594 -0.147,-1.083 -0.442,-1.466s-0.721,-0.658 -1.285,-0.813c0.505,-0.136 0.887,-0.369 1.145,-0.701s0.387,-0.763 0.387,-1.285c0,-0.766 -0.271,-1.338 -0.813,-1.717s-1.352,-0.574 -2.44,-0.574zM16.113,11.436c0.464,0 0.793,0.229 0.988,0.688s0.297,1.24 0.297,2.357c0,1.129 -0.098,1.924 -0.297,2.387s-0.528,0.694 -0.988,0.694 -0.795,-0.232 -0.993,-0.694 -0.297,-1.258 -0.297,-2.387c0,-1.117 0.098,-1.902 0.297,-2.357s0.529,-0.688 0.993,-0.688z"/>
+-
++    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
++        android:pathData="M7,2.5a1,1 0 0 1 2,0V4h6V2.5a1,1 0 0 1 2,0V4h2a2,2 0 0 1 2,2v13a2,2 0 0 1 -2,2H5a2,2 0 0 1 -2,-2V6a2,2 0 0 1 2,-2h2z M3,8.4h18v1.3H3z M6.7,13a1.1,1.1 0 1 1 2.2,0a1.1,1.1 0 1 1 -2.2,0z M10.9,13a1.1,1.1 0 1 1 2.2,0a1.1,1.1 0 1 1 -2.2,0z M15.1,13a1.1,1.1 0 1 1 2.2,0a1.1,1.1 0 1 1 -2.2,0z M6.7,17.2a1.1,1.1 0 1 1 2.2,0a1.1,1.1 0 1 1 -2.2,0z M10.9,17.2a1.1,1.1 0 1 1 2.2,0a1.1,1.1 0 1 1 -2.2,0z M15.1,17.2a1.1,1.1 0 1 1 2.2,0a1.1,1.1 0 1 1 -2.2,0z" />
+ </vector>
+diff --git a/app/src/main/res/layout/agenda_day.xml b/app/src/main/res/layout/agenda_day.xml
+index 5dfa8c95..e2c5247e 100644
+--- a/app/src/main/res/layout/agenda_day.xml
++++ b/app/src/main/res/layout/agenda_day.xml
+@@ -32,24 +32,29 @@
+         android:layout_height="2dip"
+         android:layout_width="match_parent" />
+     <LinearLayout
+-        android:orientation="vertical"
++        android:orientation="horizontal"
++        android:baselineAligned="true"
+         android:layout_width="match_parent"
+-        android:layout_marginLeft="16dip"
+-        android:layout_height="wrap_content"
+-        android:minHeight="48dip">
++        android:paddingLeft="16dip"
++        android:paddingRight="16dip"
++        android:paddingTop="18dip"
++        android:paddingBottom="4dip"
++        android:layout_height="wrap_content">
+         <TextView
+-            android:id="@+id/day"
++            android:id="@+id/date"
+             android:layout_height="wrap_content"
+-            android:layout_width="match_parent"
+-            android:layout_marginTop="4dip"
+-            android:layout_marginBottom="-8dip"
++            android:layout_width="wrap_content"
+             android:singleLine="true"
+-            android:textSize="12sp" />
++            android:fontFamily="@font/doto"
++            android:textSize="22sp" />
++
+         <TextView
+-            android:id="@+id/date"
++            android:id="@+id/day"
+             android:layout_height="wrap_content"
+-            android:layout_width="match_parent"
++            android:layout_width="0dip"
++            android:layout_weight="1"
++            android:layout_marginLeft="12dip"
+             android:singleLine="true"
+-            android:textSize="24sp" />
++            android:textSize="12sp" />
+     </LinearLayout>
+ </LinearLayout>
+diff --git a/app/src/main/res/layout/agenda_item.xml b/app/src/main/res/layout/agenda_item.xml
+index 16f81506..1af27a46 100644
+--- a/app/src/main/res/layout/agenda_item.xml
++++ b/app/src/main/res/layout/agenda_item.xml
+@@ -19,29 +19,21 @@
+     android:id="@android:id/content"
+     android:layout_height="wrap_content"
+     android:layout_width="match_parent"
+-    android:minHeight="64dip"
++    android:minHeight="48dip"
+     android:columnCount="3"
+     android:rowCount="2">
+-    <View
+-        android:layout_height="1px"
+-        android:background="@color/agenda_list_separator_color"
+-        android:layout_column="0"
+-        android:layout_row="0"
+-        android:layout_rowSpan="1"
+-        android:layout_columnSpan="3"
+-        android:layout_width="match_parent" />
+     <com.android.calendar.ColorChipView
+         android:id="@+id/agenda_item_color"
+         android:layout_column="0"
+         android:layout_row="1"
+         android:layout_rowSpan="1"
+-        android:layout_width="24dip"
+-        android:layout_height="24dip"
+-        android:layout_gravity="top|left"
++        android:layout_width="4dip"
++        android:layout_height="0dip"
++        android:layout_gravity="fill_vertical|left"
+         android:layout_marginTop="8dip"
+         android:layout_marginBottom="8dip"
+         android:layout_marginLeft="16dip"
+-        android:layout_marginRight="8dip" />
++        android:layout_marginRight="12dip" />
+ 
+     <LinearLayout
+         android:id="@+id/agenda_item_text_container"
+@@ -49,6 +41,8 @@
+         android:layout_height="wrap_content"
+         android:layout_gravity="center_vertical|fill_horizontal"
+         android:layout_marginRight="@dimen/agenda_item_right_margin"
++        android:layout_marginTop="6dip"
++        android:layout_marginBottom="6dip"
+         android:layout_column="1"
+         android:layout_row="1"
+         android:layout_rowSpan="1"
+@@ -79,7 +73,6 @@
+             android:id="@+id/where"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+-            android:layout_marginTop="-3dip"
+             android:singleLine="true"
+             android:ellipsize="marquee"
+             android:textSize="14sp"
 diff --git a/app/src/main/res/layout/all_in_one_material.xml b/app/src/main/res/layout/all_in_one_material.xml
 index 5493dc8d..fccf968b 100644
 --- a/app/src/main/res/layout/all_in_one_material.xml
@@ -876,3 +1606,41 @@ index bb9f28ec..aeccc731 100644
 +            android:targetPackage="os.osmium.calendar" />
      </shortcut>
  </shortcuts>
+diff --git a/app/src/main/res/xml/general_preferences.xml b/app/src/main/res/xml/general_preferences.xml
+index 6c74d1f2..ed5a09ae 100644
+--- a/app/src/main/res/xml/general_preferences.xml
++++ b/app/src/main/res/xml/general_preferences.xml
+@@ -50,6 +50,11 @@
+             app:key="preferences_hide_declined"
+             app:defaultValue="false"
+             app:title="@string/preferences_hide_declined_title" />
++        <SwitchPreference
++            app:key="osmium_once"
++            app:defaultValue="true"
++            app:title="@string/osmium_once_title"
++            app:summary="@string/osmium_once_summary" />
+         <SwitchPreference
+             app:key="preferences_staggered_display"
+             app:defaultValue="false"
+diff --git a/app/src/main/res/xml/view_details_preferences.xml b/app/src/main/res/xml/view_details_preferences.xml
+index 8173be58..42b08ed7 100644
+--- a/app/src/main/res/xml/view_details_preferences.xml
++++ b/app/src/main/res/xml/view_details_preferences.xml
+@@ -7,7 +7,7 @@
+             android:summary="%s"
+             android:entries="@array/number_of_lines"
+             android:entryValues="@array/number_of_lines"
+-            android:defaultValue="7" />
++            android:defaultValue="2" />
+         <ListPreference
+             android:key="pref_display_time_vertical"
+             android:title="@string/display_time"
+@@ -26,7 +26,7 @@
+             android:summary="%s"
+             android:entries="@array/number_of_lines"
+             android:entryValues="@array/number_of_lines"
+-            android:defaultValue="7" />
++            android:defaultValue="2" />
+         <ListPreference
+             android:key="pref_display_time_horizontal"
+             android:title="@string/display_time"
