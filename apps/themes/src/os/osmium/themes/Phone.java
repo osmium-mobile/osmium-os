@@ -65,7 +65,7 @@ final class Phone {
     static void undo(Context c) {
         String before = Store.prefs(c).getString("before", null);
         if (before != null && canTheme(c)) Settings.Secure.putString(c.getContentResolver(), KEY, before.isEmpty() ? null : before);
-        Store.prefs(c).edit().remove("before").remove("chosen").apply();
+        Store.prefs(c).edit().remove("before").remove("chosen").remove("surface").remove("touch").remove("buzz").apply();
         c.getContentResolver().notifyChange(Current.URI, null);
     }
 

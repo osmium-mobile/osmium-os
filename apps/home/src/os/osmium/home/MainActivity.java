@@ -60,6 +60,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import os.osmium.ui.DotGrid;
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 import java.io.PrintWriter;
@@ -93,6 +94,7 @@ public final class MainActivity extends Activity {
     private LauncherApps launcherApps;
     private Typeface dot, text, bold;
     private Skin skin;
+    private Look look = new Look(0, 0, false);
     private boolean fromThemes;
 
     private List<App> apps = new ArrayList<App>();
@@ -132,7 +134,11 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         Skin now = Skin.chosen(this);
-        if (now != null ? !now.same(skin) : fromThemes) build(); // the theme changed while we were away
+        boolean restyled = !wanted().same(look);
+        if (restyled || (now != null ? !now.same(skin) : fromThemes)) { // the theme changed while we were away
+            build();
+            restyleIcons();
+        }
         else backdrop(); // the wallpaper may have changed too
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_TIME_TICK);
@@ -218,6 +224,7 @@ public final class MainActivity extends Activity {
 
     private void loadApps() {
         final Skin s = skin;
+        final Look l = look;
         final int run = ++styleRun, shape = shape(), size = dp(56);
         final boolean themed = themedIcons();
         worker.execute(new Runnable() {
@@ -230,7 +237,7 @@ public final class MainActivity extends Activity {
                         a.cn = info.getComponentName();
                         a.label = String.valueOf(info.getLabel());
                         a.raw = info.getIcon(0);
-                        a.icon = icon(a, size, shape, themed, s);
+                        a.icon = icon(a, size, shape, themed, s, l);
                         found.add(a);
                     }
                 } catch (RuntimeException e) {
@@ -256,13 +263,14 @@ public final class MainActivity extends Activity {
 
     private void restyleIcons() {
         final Skin s = skin;
+        final Look l = look;
         final int run = ++styleRun, shape = shape(), size = dp(56);
         final boolean themed = themedIcons();
         final List<App> list = apps;
         worker.execute(new Runnable() {
             @Override public void run() {
                 final Bitmap[] fresh = new Bitmap[list.size()];
-                for (int i = 0; i < fresh.length; i++) fresh[i] = icon(list.get(i), size, shape, themed, s);
+                for (int i = 0; i < fresh.length; i++) fresh[i] = icon(list.get(i), size, shape, themed, s, l);
                 ui.post(new Runnable() {
                     @Override public void run() {
                         if (isDestroyed() || run != styleRun) return;
@@ -276,9 +284,9 @@ public final class MainActivity extends Activity {
     }
 
     /** One broken icon must never take the home screen down. */
-    private static Bitmap icon(App a, int size, int shape, boolean themed, Skin s) {
+    private static Bitmap icon(App a, int size, int shape, boolean themed, Skin s, Look l) {
         try {
-            return Icons.render(a.raw, size, shape, themed, s);
+            return Icons.render(a.raw, size, shape, themed, s, l);
         } catch (RuntimeException e) {
             Log.w("OsmiumHome", "Icon failed: " + a.cn, e);
             return null;
@@ -286,6 +294,7 @@ public final class MainActivity extends Activity {
     }
 
     private void open(App a) {
+        look.tick(root);
         try {
             launcherApps.startMainActivity(a.cn, Process.myUserHandle(), null, null);
         } catch (RuntimeException e) {
@@ -393,8 +402,19 @@ public final class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- building the screens
 
+    Look tried; // tests put a look on without choosing it
+
+    private Look wanted() { return tried != null ? tried : Look.chosen(this); }
+
+    void wear(Look l) {
+        tried = l;
+        build();
+        restyleIcons();
+    }
+
     private void build() {
         skin = Skin.chosen(this);
+        look = wanted();
         fromThemes = skin != null; // Osmium Themes decides when it is there
         if (!fromThemes) skin = Skin.at(prefs.getInt("theme", 0));
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
@@ -428,6 +448,9 @@ public final class MainActivity extends Activity {
         filter();
         refresh();
     }
+
+    /** Quiet text, but not on something see-through, where it would be hard to read. */
+    private int soft() { return look.surface == Look.SOLID ? skin.mute : skin.fg; }
 
     private boolean wallpaper() { return prefs.getBoolean("wallpaper", true); }
 
@@ -532,9 +555,9 @@ public final class MainActivity extends Activity {
     private View card(String title, TextView value, DotGrid dots) {
         LinearLayout c = column();
         c.setPadding(dp(16), dp(14), dp(16), dp(16));
-        c.setBackground(round(skin.card, 28));
+        c.setBackground(look.panel(skin, dp(28), skin.fg, getResources().getDisplayMetrics().density));
         LinearLayout head = row();
-        head.addView(label(title, text, 14, skin.mute), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(label(title, text, 14, soft()), new LinearLayout.LayoutParams(0, -2, 1));
         head.addView(value);
         c.addView(head, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -586,6 +609,7 @@ public final class MainActivity extends Activity {
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(2), 0, dp(2), 0);
         c.addView(t, top(6));
+        look.feel(c, null, skin.fg, skin.accent, 0, getResources().getDisplayMetrics().density);
         return c;
     }
 
@@ -603,9 +627,9 @@ public final class MainActivity extends Activity {
         search.setTypeface(text);
         search.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         search.setTextColor(skin.fg);
-        search.setHintTextColor(skin.mute);
+        search.setHintTextColor(soft());
         search.setHint("Search apps");
-        search.setBackground(round(skin.card, 26));
+        search.setBackground(look.panel(skin, dp(26), skin.fg, getResources().getDisplayMetrics().density));
         search.setPadding(dp(20), 0, dp(20), 0);
         search.setSingleLine(true);
         search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -928,7 +952,8 @@ public final class MainActivity extends Activity {
         TextView t = label(s, bold, 15, solid ? skin.bg : skin.fg);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(18), 0, dp(18), 0);
-        t.setBackground(ripple(round(solid ? skin.fg : skin.card, 26)));
+        float px = getResources().getDisplayMetrics().density;
+        look.feel(t, solid ? round(skin.fg, 26) : look.panel(skin, dp(26), skin.fg, px), solid ? skin.bg : skin.fg, skin.accent, dp(26), px);
         return t;
     }
 

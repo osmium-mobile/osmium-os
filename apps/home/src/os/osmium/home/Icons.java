@@ -10,6 +10,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 /** Redraws any app icon in one shape and, if asked, in the theme's own colours. */
@@ -17,7 +18,8 @@ final class Icons {
     static final String[] SHAPES = {"Circle", "Soft", "Square"};
     private static final float[] RADIUS = {0.5f, 0.3f, 0.06f};
 
-    static Bitmap render(Drawable d, int size, int shape, boolean themed, Skin s) {
+    static Bitmap render(Drawable d, int size, int shape, boolean themed, Skin s, Look l) {
+        if (l.surface != Look.SOLID) return clear(d, size, shape, themed, s, l.surface);
         Drawable mono = themed ? part(d, "getMonochrome") : null;
         if (mono != null) return single(mono, size, shape, s);
         Bitmap layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -44,6 +46,78 @@ final class Icons {
         float r = size * RADIUS[shape];
         new Canvas(out).drawRoundRect(new RectF(0, 0, size, size), r, r, p);
         return out;
+    }
+
+    /** A see-through plate with the icon's own drawing on it: whatever differs from the icon's background colour. */
+    private static Bitmap clear(Drawable d, int size, int shape, boolean themed, Skin s, int kind) {
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        RectF all = new RectF(0, 0, size, size);
+        float r = size * RADIUS[shape], px = size / 56f;
+        Look.body(c, all, r, s, kind, Look.fill(s, kind, s.fg, 3));
+        Drawable mono = themed ? part(d, "getMonochrome") : null, back = part(d, "getBackground"), front = part(d, "getForeground");
+        if (mono != null) {
+            mono = mono.mutate();
+            mono.setColorFilter(s.fg, android.graphics.PorterDuff.Mode.SRC_IN);
+            draw(mono, c, -size / 4, size + size / 4);
+        } else {
+            Bitmap layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas on = new Canvas(layer);
+            boolean layers = back != null || front != null;
+            int in = Math.round(size * .16f), o = size / 4;
+            if (layers) {
+                draw(back, on, -o, size + o);
+                draw(front, on, -o, size + o);
+            } else draw(d, on, in, size - in);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            if (themed) {
+                int[] dots = new int[size * size];
+                layer.getPixels(dots, 0, size, 0, 0, size, size);
+                glyph(dots, size, layers ? .42f : .29f, layers ? 1 : .30f, s.fg);
+                layer.setPixels(dots, 0, size, 0, 0, size, size);
+            }
+            p.setShader(new BitmapShader(layer, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            c.drawRoundRect(all, r, r, p);
+        }
+        Look.shine(c, all, r, s, kind, px);
+        return out;
+    }
+
+    /** Keeps what stands out from the colour around the edge, in one ink. Without a clear edge colour the icon's own light and shade are kept. */
+    static void glyph(int[] dots, int size, float ring, float within, int ink) {
+        int n = 24, found = 0, red = 0, green = 0, blue = 0;
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n;
+            int v = dots[(int) (size * (.5 + ring * Math.sin(a))) * size + (int) (size * (.5 + ring * Math.cos(a)))];
+            if (v >>> 24 < 200) continue;
+            found++;
+            red += v >> 16 & 255;
+            green += v >> 8 & 255;
+            blue += v & 255;
+        }
+        boolean plate = found >= n * 3 / 4;
+        if (plate) { red /= found; green /= found; blue /= found; }
+        float most = plate ? spread(dots, red, green, blue) : 0;
+        if (plate && most < 30) plate = false; // all one shade
+        most = 0;
+        float[] far = new float[dots.length];
+        for (int i = 0; i < dots.length; i++) {
+            int v = dots[i], a = v >>> 24;
+            if (a == 0) continue;
+            float x = (v >> 16 & 255) - red, y = (v >> 8 & 255) - green, z = (v & 255) - blue;
+            far[i] = plate ? (float) Math.sqrt(x * x * .30f + y * y * .55f + z * z * .15f) : 90 + .65f * (.299f * (v >> 16 & 255) + .587f * (v >> 8 & 255) + .114f * (v & 255));
+            if (a > 200) most = Math.max(most, far[i]);
+        }
+        float full = Math.max(24, most * .72f);
+        if (plate) for (int i = 0; i < dots.length; i++) // the plate's own rim and shadow
+            if (Math.hypot(i % size - size / 2f, i / size - size / 2f) > size * within) dots[i] = 0;
+        for (int i = 0; i < dots.length; i++) dots[i] = Math.round((dots[i] >>> 24) * Math.min(1, far[i] / full)) << 24 | ink & 0xFFFFFF;
+    }
+
+    private static float spread(int[] dots, int red, int green, int blue) {
+        float most = 0;
+        for (int v : dots) if (v >>> 24 > 200) most = Math.max(most, Math.max(Math.abs((v >> 16 & 255) - red), Math.max(Math.abs((v >> 8 & 255) - green), Math.abs((v & 255) - blue))));
+        return most;
     }
 
     /** Apps that ship a one-colour icon (Android 13 and newer) get it drawn directly, which stays sharpest. */

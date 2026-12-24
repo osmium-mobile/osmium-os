@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 /** A small phone screen in a theme's colours. */
@@ -16,6 +17,7 @@ final class Preview extends View {
     private final Typeface dots, bold;
     private Skin s;
     private int pattern;
+    private Look look = new Look(0, 0, false);
 
     Preview(Context c, Typeface dots, Typeface bold, final float corner) {
         super(c);
@@ -31,6 +33,18 @@ final class Preview extends View {
         this.s = s;
         this.pattern = pattern;
         invalidate();
+    }
+
+    Preview look(Look l) {
+        look = l;
+        invalidate();
+        return this;
+    }
+
+    private void panel(Canvas c, float x, float y, float w, float h, float r, int ink, double need) {
+        android.graphics.RectF at = new android.graphics.RectF(x, y, x + w, y + h);
+        Look.body(c, at, r, s, look.surface, Look.fill(s, look.surface, ink, need));
+        Look.shine(c, at, r, s, look.surface, getWidth() / 170f);
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -49,8 +63,8 @@ final class Preview extends View {
         c.drawText("Wed 23 December", 8 * u, y + 9 * u, p);
 
         float top = h * .36f, side = 41.5f * u, tall = Math.min(side, h * .24f);
-        box(c, 7 * u, top, side, tall, 7 * u, s.card);
-        box(c, 51.5f * u, top, side, tall, 7 * u, s.card);
+        panel(c, 7 * u, top, side, tall, 7 * u, s.fg, 4.5);
+        panel(c, 51.5f * u, top, side, tall, 7 * u, s.fg, 4.5);
         float step = side / 7.2f;
         for (int r = 0; r < (int) (tall / step) - 1; r++) for (int k = 0; k < 6; k++) {
             p.setColor(r * 6 + k < 16 ? s.accent : s.dim);
@@ -68,8 +82,7 @@ final class Preview extends View {
         float iy = h * .74f;
         for (int i = 0; i < 4; i++) {
             float x = (17 + i * 22) * u;
-            p.setColor(s.card);
-            c.drawCircle(x, iy, 8.6f * u, p);
+            panel(c, x - 8.6f * u, iy - 8.6f * u, 17.2f * u, 17.2f * u, 8.6f * u, s.fg, 3);
             p.setColor(i == 1 ? s.accent : i == 2 ? s.second : s.fg);
             if (i % 2 == 0) c.drawCircle(x, iy, 3.8f * u, p);
             else c.drawRoundRect(x - 3.6f * u, iy - 3.6f * u, x + 3.6f * u, iy + 3.6f * u, 1.6f * u, 1.6f * u, p);

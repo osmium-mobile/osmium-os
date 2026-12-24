@@ -8,7 +8,7 @@ import android.net.Uri;
 
 import os.osmium.ui.Skin;
 
-/** Lets other apps read the chosen colours. Read only, and it holds nothing but colours. */
+/** Lets other apps read the chosen colours. Read only, and it holds nothing but colours and style. */
 public final class Current extends ContentProvider {
     static final Uri URI = Uri.parse("content://os.osmium.themes.current");
 
@@ -17,7 +17,8 @@ public final class Current extends ContentProvider {
     @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {
         MatrixCursor c = new MatrixCursor(Skin.COLUMNS, 1);
         Skin k = Store.chosen(getContext());
-        if (k != null) c.addRow(new Object[]{k.name, k.bg, k.card, k.fg, k.mute, k.dim, k.accent, k.second, k.light ? 1 : 0});
+        os.osmium.ui.Look l = Store.look(getContext());
+        if (k != null) c.addRow(new Object[]{k.name, k.bg, k.card, k.fg, k.mute, k.dim, k.accent, k.second, k.light ? 1 : 0, l.surface, l.touch, l.buzz ? 1 : 0});
         return c;
     }
 

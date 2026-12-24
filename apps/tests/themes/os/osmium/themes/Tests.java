@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import java.util.List;
 import java.util.Random;
 
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 /** Never touches the wallpaper, and puts the chosen theme back at the end. */
@@ -29,6 +30,17 @@ public class Tests extends os.osmium.test.Base {
             for (int i = 0; i < 400; i++) if (worst(Store.make("x", i % 2 == 0, r.nextFloat() * 360, r.nextFloat(), r.nextFloat() * 360, r.nextFloat())) < 4.5) return false;
             return true;
         } });
+        check("text on glass can be read in every theme", new Check() { @Override public boolean ok() {
+            for (Skin s : Skin.ALL) for (int k = 1; k < 3; k++) for (int ink : new int[]{s.fg}) {
+                float f = Look.fill(s, k, ink, 4.5);
+                for (int behind : new int[]{s.accent, s.second, s.bg}) {
+                    int seen = Look.mix(behind, k == 1 ? s.card : s.bg, f);
+                    if (k == 1) seen = Look.mix(seen, 0xFFFFFFFF, s.light ? .2f : .10f);
+                    if (Skin.contrast(ink, seen) < 4.49) throw new IllegalStateException(s.name + " " + Look.SURFACES[k] + " " + Skin.contrast(ink, seen) + " at " + f);
+                }
+            }
+            return true;
+        } });
         final Skin cyber = named("Cyberpunk");
         check("saving and reading keeps every colour", new Check() { @Override public boolean ok() { return cyber.same(Store.read(Store.write(cyber))); } });
         check("Android gets the right colours and keeps its other settings", new Check() { @Override public boolean ok() throws Exception {
@@ -48,6 +60,7 @@ public class Tests extends os.osmium.test.Base {
 
         final SharedPreferences prefs = Store.prefs(getTargetContext());
         final String chosen = prefs.getString("chosen", null), mine = prefs.getString("mine", null);
+        final Look was = Store.look(getTargetContext());
         try {
             open(MainActivity.class);
             check("the list shows", new Check() { @Override public boolean ok() { return text("Themes") != null && text("Cyberpunk") != null && text("Make your own") != null; } });
@@ -56,8 +69,11 @@ public class Tests extends os.osmium.test.Base {
             check("a theme opens", new Check() { @Override public boolean ok() { return a().screen == MainActivity.ONE && text("Apply") != null; } });
             ui(new Act() { @Override public void run() { text("Horizon").performClick(); } });
             shot("cyberpunk");
+            ui(new Act() { @Override public void run() { text("Glass").performClick(); text("Bounce").performClick(); } });
+            shot("glass");
             ui(new Act() { @Override public void run() { text("Keep mine").performClick(); text("Apply").performClick(); } });
             check("other Osmium apps get it", new Check() { @Override public boolean ok() { return cyber.same(Skin.shared(getTargetContext())); } });
+            check("they get the glass and the touch too", new Check() { @Override public boolean ok() { return Look.chosen(getTargetContext()).same(new Look(Look.GLASS, Look.BOUNCE, was.buzz)); } });
             note(Phone.canTheme(getTargetContext()) ? "system colours allowed" : "system colours not allowed here, as expected on a normal phone");
             ui(new Act() { @Override public void run() { a().onBackPressed(); } });
             check("the list marks it", new Check() { @Override public boolean ok() { return text("Cyberpunk, in use") != null && text("Undo all themes") != null; } });
@@ -76,6 +92,7 @@ public class Tests extends os.osmium.test.Base {
             if (chosen == null) e.remove("chosen"); else e.putString("chosen", chosen);
             if (mine == null) e.remove("mine"); else e.putString("mine", mine);
             e.commit();
+            Store.look(getTargetContext(), was);
         }
         ui(new Act() { @Override public void run() { a().finish(); } });
     }

@@ -1,12 +1,10 @@
 package os.osmium.themes;
 
 import android.app.Activity;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -21,6 +19,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 /** Pick a theme, see it on a small phone, put it on the real one. Or make your own. */
@@ -30,6 +29,7 @@ public class MainActivity extends Activity {
     int screen;
     Skin shown;          // the theme being looked at
     int pattern;
+    Look look;           // what things are made of and how they answer a touch
     private Skin skin;   // the colours this app itself wears: always the theme being looked at, so nothing is a surprise
     private Typeface plain, bold, dots;
     private float dp;
@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
         plain = Typeface.createFromAsset(getAssets(), "geist-regular.ttf");
         bold = Typeface.createFromAsset(getAssets(), "geist-semibold.ttf");
         dots = Typeface.createFromAsset(getAssets(), "doto.ttf");
+        look = Store.look(this);
         root = new FrameLayout(this);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
@@ -71,6 +72,7 @@ public class MainActivity extends Activity {
         screen = to;
         shown = s;
         pattern = 0;
+        look = Store.look(this);
         draw();
     }
 
@@ -118,7 +120,7 @@ public class MainActivity extends Activity {
     private interface Tap { void tap(); }
 
     private <T extends View> T onTap(T v, final Tap t) {
-        v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { t.tap(); } });
+        v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { look.tick(x); t.tap(); } });
         return v;
     }
 
@@ -128,7 +130,7 @@ public class MainActivity extends Activity {
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(px(52));
         b.setPadding(px(20), 0, px(20), 0);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(ink & 0x33FFFFFF), round(back, px(26)), null));
+        look.feel(b, round(back, px(26)), ink, strong ? skin.second : skin.accent, px(26), dp);
         return onTap(b, t);
     }
 
@@ -185,7 +187,7 @@ public class MainActivity extends Activity {
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             Preview p = new Preview(this, dots, bold, px(20));
-            p.set(s, s.accent == s.fg ? 1 : 2);
+            p.look(look).set(s, s.accent == s.fg ? 1 : 2);
             FrameLayout frame = new FrameLayout(this);
             boolean on = s.same(current());
             GradientDrawable edge = round(0, px(24));
@@ -212,7 +214,7 @@ public class MainActivity extends Activity {
 
     private void preview(LinearLayout c, int tall) {
         big = new Preview(this, dots, bold, px(28));
-        big.set(shown, pattern);
+        big.look(look).set(shown, pattern);
         LinearLayout.LayoutParams p = at(px(tall * .56f), px(tall), px(20));
         p.gravity = Gravity.CENTER_HORIZONTAL;
         FrameLayout frame = new FrameLayout(this);
@@ -229,13 +231,10 @@ public class MainActivity extends Activity {
         LinearLayout c = column(v);
         c.addView(label(shown.name, dots, 44, skin.fg));
         preview(c, 380);
-        c.addView(label("Wallpaper", bold, 15, skin.fg), at(-1, -2, px(20)));
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        final LinearLayout chips = new LinearLayout(this);
-        hs.addView(chips);
-        c.addView(hs, at(-1, -2, px(10)));
-        chips(chips);
+        choose(c, "Wallpaper", Patterns.NAMES, pattern, new Pick() { @Override public void pick(int i) { pattern = i; big.set(shown, i); } });
+        choose(c, "Icons and cards", Look.SURFACES, look.surface, new Pick() { @Override public void pick(int i) { look(new Look(i, look.touch, look.buzz)); } });
+        choose(c, "Touch", Look.TOUCHES, look.touch, new Pick() { @Override public void pick(int i) { look(new Look(look.surface, i, look.buzz)); } });
+        choose(c, "Vibrate on tap", new String[]{"Off", "On"}, look.buzz ? 1 : 0, new Pick() { @Override public void pick(int i) { look(new Look(look.surface, look.touch, i == 1)); } });
         c.addView(button("Apply", true, new Tap() { @Override public void tap() { apply(); } }), at(-1, -2, px(20)));
         status = label("", plain, 14, skin.mute);
         status.setGravity(Gravity.CENTER);
@@ -253,15 +252,35 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    private void chips(final LinearLayout in) {
+    private interface Pick { void pick(int i); }
+
+    private void look(Look l) {
+        look = l;
+        big.look(l);
+    }
+
+    private void choose(LinearLayout c, String title, String[] names, int on, Pick to) {
+        c.addView(label(title, bold, 15, skin.fg), at(-1, -2, px(20)));
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setClipToPadding(false);
+        LinearLayout in = new LinearLayout(this);
+        in.setPadding(0, px(6), 0, px(6)); // room for a touch that grows
+        in.setClipToPadding(false);
+        hs.addView(in);
+        c.addView(hs, at(-1, -2, px(4)));
+        chips(in, names, on, to);
+    }
+
+    private void chips(final LinearLayout in, final String[] names, int on, final Pick to) {
         in.removeAllViews();
-        for (int i = 0; i < Patterns.NAMES.length; i++) {
+        for (int i = 0; i < names.length; i++) {
             final int pick = i;
-            TextView t = button(Patterns.NAMES[i], i == pattern, new Tap() {
-                @Override public void tap() { pattern = pick; big.set(shown, pattern); chips(in); }
+            TextView t = button(names[i], i == on, new Tap() {
+                @Override public void tap() { to.pick(pick); chips(in, names, pick, to); }
             });
             t.setMinHeight(px(48));
-            t.setSelected(i == pattern);
+            t.setSelected(i == on);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
             p.rightMargin = px(8);
             in.addView(t, p);
@@ -270,6 +289,7 @@ public class MainActivity extends Activity {
 
     void apply() {
         Store.prefs(this).edit().putString("chosen", Store.write(shown)).apply();
+        Store.look(this, look);
         getContentResolver().notifyChange(Current.URI, null);
         final boolean all = Phone.apply(this, shown);
         final Skin s = shown;

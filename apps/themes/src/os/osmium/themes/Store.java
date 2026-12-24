@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 /** The chosen theme and the ones you made. */
@@ -37,6 +38,10 @@ final class Store {
     }
 
     static Skin chosen(Context c) { return read(prefs(c).getString("chosen", null)); }
+
+    static Look look(Context c) { return new Look(prefs(c).getInt("surface", 0), prefs(c).getInt("touch", 0), prefs(c).getBoolean("buzz", false)); }
+
+    static void look(Context c, Look l) { prefs(c).edit().putInt("surface", l.surface).putInt("touch", l.touch).putBoolean("buzz", l.buzz).apply(); }
 
     static List<Skin> mine(Context c) {
         List<Skin> r = new ArrayList<>();

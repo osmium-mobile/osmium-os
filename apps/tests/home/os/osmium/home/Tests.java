@@ -7,6 +7,7 @@ import android.widget.EditText;
 import android.widget.GridView;
 
 import os.osmium.test.Base;
+import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
 public final class Tests extends Base {
@@ -49,6 +50,32 @@ public final class Tests extends Base {
             screen("drawer-wallpaper");
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });
         }
+        final MainActivity me = (MainActivity) app;
+        for (int k = 1; k < 3; k++) {
+            final Look l = new Look(k, k == 1 ? Look.BOUNCE : Look.GLOW, false);
+            ui(new Act() { @Override public void run() { me.wear(l); } });
+            android.os.SystemClock.sleep(1500);
+            final String name = Look.SURFACES[k].toLowerCase();
+            screen("home-" + name);
+            final View cell = (View) text("Gallery").getParent();
+            int[] at = new int[2];
+            cell.getLocationOnScreen(at);
+            long t = android.os.SystemClock.uptimeMillis();
+            float x = at[0] + cell.getWidth() / 2f, y = at[1] + cell.getHeight() / 3f;
+            sendPointerSync(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+            android.os.SystemClock.sleep(260);
+            final float small = cell.getScaleX();
+            if (k == 2) screen("touch-" + name, 0);
+            sendPointerSync(android.view.MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_CANCEL, x, y, 0));
+            final boolean smaller = k == 1;
+            check(name + ": an app answers the finger", new Check() { @Override public boolean ok() { return smaller ? small < .9f : small > 1.02f; } });
+            check(name + ": and comes back", new Check() { @Override public boolean ok() { return Math.abs(cell.getScaleX() - 1) < .001f; } });
+            swipe(w * .5f, h * .7f, w * .5f, h * .3f);
+            screen("drawer-" + name);
+            ui(new Act() { @Override public void run() { app.onBackPressed(); } });
+        }
+        ui(new Act() { @Override public void run() { me.wear(null); } });
+        android.os.SystemClock.sleep(1200);
         touch(text("Customise"));
         check("customise opens", new Check() { @Override public boolean ok() { return text(chosen == null ? "Paper" : "Open Osmium Themes") != null; } });
         final android.graphics.Bitmap now = shot("customise");

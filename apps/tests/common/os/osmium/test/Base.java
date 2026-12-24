@@ -177,8 +177,10 @@ public abstract class Base extends Instrumentation {
     }
 
     /** The whole screen as a person sees it, with what is behind our window. */
-    protected void screen(String name) throws Exception {
-        SystemClock.sleep(900);
+    protected void screen(String name) throws Exception { screen(name, 900); }
+
+    protected void screen(String name, int after) throws Exception {
+        SystemClock.sleep(after);
         Bitmap b = getUiAutomation().takeScreenshot();
         if (b == null) { note("no picture of " + name); return; }
         try (FileOutputStream o = new FileOutputStream(new File(getTargetContext().getExternalFilesDir(null), name + ".png"))) {

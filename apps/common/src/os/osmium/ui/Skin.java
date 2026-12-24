@@ -7,8 +7,9 @@ import android.net.Uri;
 /** A colour theme. Add a line to ALL to add a new theme. */
 public final class Skin {
     /** The columns one Osmium app uses to hand its theme to another. */
-    public static final String[] COLUMNS = {"name", "bg", "card", "fg", "mute", "dim", "accent", "second", "light"};
-    private static final Uri THEMES = Uri.parse("content://os.osmium.themes.current"), HOME = Uri.parse("content://os.osmium.home.theme");
+    public static final String[] COLUMNS = {"name", "bg", "card", "fg", "mute", "dim", "accent", "second", "light", "surface", "touch", "buzz"};
+    static final Uri THEMES = Uri.parse("content://os.osmium.themes.current");
+    private static final Uri HOME = Uri.parse("content://os.osmium.home.theme");
 
     public final String name;
     public final int bg, card, fg, mute, dim, accent, second;
