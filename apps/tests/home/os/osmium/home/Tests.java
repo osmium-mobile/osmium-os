@@ -68,6 +68,13 @@ public final class Tests extends Base {
             int[] at = new int[2]; View v = text("Customise"); v.getLocationOnScreen(at);
             return at[1] + v.getHeight() <= root().getHeight() && v.getHeight() > 60; } });
         check("home apps are filled", new Check() { @Override public boolean ok() { return text("Gallery") != null && text("Privacy") != null; } });
+        final long midnight = new java.util.GregorianCalendar(2026, 11, 25, 0, 0).getTimeInMillis();
+        check("only a clock app's alarm shows", new Check() { @Override public boolean ok() {
+            return AlarmLine.text(true, "Fri 12:00 am", midnight, null).equals("Alarm Fri 12:00 am")
+                && AlarmLine.text(false, "Fri 12:00 am", midnight, "Fri, 6:00 am").equals("Alarm Fri 6:00 am")
+                && AlarmLine.text(false, "Fri 12:00 am", midnight, "Fri, 12:00 am").isEmpty()
+                && AlarmLine.text(false, "Fri 12:00 am", midnight, null).isEmpty(); } });
+        note("shown now: \"" + home().alarm.getText() + "\", the phone says " + shell("settings get system next_alarm_formatted").trim());
         final int w = root().getWidth(), h = root().getHeight();
         swipe(w * .5f, h * .7f, w * .5f, h * .3f);
         check("swipe up opens the drawer", new Check() { @Override public boolean ok() { return grid() != null && grid().getCount() > 10; } });

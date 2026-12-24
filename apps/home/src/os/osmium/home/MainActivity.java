@@ -3,6 +3,7 @@ package os.osmium.home;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -109,7 +110,8 @@ public final class MainActivity extends Activity {
     private View home, customise;
     private ViewGroup drawer;
     private LinearLayout favourites;
-    private TextView clock, date, alarm, batteryText, yearText, empty;
+    private TextView clock, date, batteryText, yearText, empty;
+    TextView alarm;
     private DotGrid batteryDots, yearDots;
     private EditText search;
     private GridView grid;
@@ -311,6 +313,14 @@ public final class MainActivity extends Activity {
         for (App a : apps) if (a.cn.getPackageName().equals(p)) return a;
         for (App a : apps) if (a.cn.getPackageName().contains("deskclock")) return a;
         return null;
+    }
+
+    /** Whether a clock app made this, and not a calendar or some other app. */
+    private boolean isClock(PendingIntent by) {
+        String p = by == null ? null : by.getCreatorPackage();
+        if (p == null) return false;
+        if (p.contains("deskclock")) return true;
+        return !getPackageManager().queryIntentActivities(new Intent("android.intent.action.SHOW_ALARMS").setPackage(p), 0).isEmpty();
     }
 
     private void openClock() {
@@ -1137,7 +1147,8 @@ public final class MainActivity extends Activity {
         date.setText(DateFormat.format("EEEE d MMMM", now));
 
         AlarmManager.AlarmClockInfo next = ((AlarmManager) getSystemService(ALARM_SERVICE)).getNextAlarmClock();
-        alarm.setText(next == null ? "" : "Alarm " + DateFormat.format(h24 ? "EEE HH:mm" : "EEE h:mm a", next.getTriggerTime()));
+        alarm.setText(next == null ? "" : AlarmLine.text(isClock(next.getShowIntent()), DateFormat.format(h24 ? "EEE HH:mm" : "EEE h:mm a", next.getTriggerTime()).toString(),
+            next.getTriggerTime(), Settings.System.getString(getContentResolver(), Settings.System.NEXT_ALARM_FORMATTED)));
 
         if (batteryDots != null && battery >= 0) {
             batteryText.setText(battery + "%" + (charging ? "+" : ""));
