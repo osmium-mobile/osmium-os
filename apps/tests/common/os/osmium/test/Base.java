@@ -175,4 +175,14 @@ public abstract class Base extends Instrumentation {
         }
         return b;
     }
+
+    /** The whole screen as a person sees it, with what is behind our window. */
+    protected void screen(String name) throws Exception {
+        SystemClock.sleep(900);
+        Bitmap b = getUiAutomation().takeScreenshot();
+        if (b == null) { note("no picture of " + name); return; }
+        try (FileOutputStream o = new FileOutputStream(new File(getTargetContext().getExternalFilesDir(null), name + ".png"))) {
+            Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true).compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+    }
 }

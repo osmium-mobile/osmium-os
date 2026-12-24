@@ -41,13 +41,19 @@ public final class Tests extends Base {
         check("back returns home", new Check() { @Override public boolean ok() { return text("Customise") != null && grid() == null; } });
         final Skin chosen = Skin.chosen(getTargetContext());
         if (chosen != null) { // Osmium Themes decides the colours
-            final android.graphics.Bitmap now = shot("themed");
-            check("home wears the chosen theme, " + chosen.name, new Check() { @Override public boolean ok() {
-                return now.getPixel(4, now.getHeight() / 2) == chosen.bg && now.getPixel(4, now.getHeight() - 4) == chosen.bg; } });
+            final boolean paper = getTargetContext().getSharedPreferences("home", Context.MODE_PRIVATE).getBoolean("wallpaper", true);
+            check("the wallpaper is " + (paper ? "behind home" : "hidden"), new Check() { @Override public boolean ok() {
+                return ((app.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER) != 0) == paper; } });
+            screen("home");
+            swipe(w * .5f, h * .7f, w * .5f, h * .3f);
+            screen("drawer-wallpaper");
+            ui(new Act() { @Override public void run() { app.onBackPressed(); } });
         }
         touch(text("Customise"));
         check("customise opens", new Check() { @Override public boolean ok() { return text(chosen == null ? "Paper" : "Open Osmium Themes") != null; } });
-        shot("customise");
+        final android.graphics.Bitmap now = shot("customise");
+        if (chosen != null) check("it wears the chosen theme, " + chosen.name, new Check() { @Override public boolean ok() {
+            return now.getPixel(4, now.getHeight() / 2) == chosen.bg && now.getPixel(4, now.getHeight() - 4) == chosen.bg; } });
         if (chosen != null) {
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });
             return;

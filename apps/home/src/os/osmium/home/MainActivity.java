@@ -133,6 +133,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         Skin now = Skin.chosen(this);
         if (now != null ? !now.same(skin) : fromThemes) build(); // the theme changed while we were away
+        else backdrop(); // the wallpaper may have changed too
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_TIME_TICK);
         f.addAction(Intent.ACTION_TIME_CHANGED);
@@ -400,13 +401,12 @@ public final class MainActivity extends Activity {
         if (skin.light) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10; // 0x10: light navigation bar
         getWindow().getDecorView().setSystemUiVisibility(flags);
         Skin.plainBars(getWindow());
-        getWindow().setBackgroundDrawable(new ColorDrawable(skin.bg));
 
         root = new Root(this);
-        root.setBackgroundColor(skin.bg);
         home = buildHome();
         drawer = buildDrawer();
         customise = buildCustomise();
+        backdrop();
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
         root.addView(customise, new FrameLayout.LayoutParams(-1, -1));
@@ -427,6 +427,38 @@ public final class MainActivity extends Activity {
         fillFavourites();
         filter();
         refresh();
+    }
+
+    private boolean wallpaper() { return prefs.getBoolean("wallpaper", true); }
+
+    /** Android draws the wallpaper behind this window, so showing it takes no memory here. A veil of the theme's colour keeps text readable. */
+    private void backdrop() {
+        if (wallpaper()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+        getWindow().setBackgroundDrawable(new ColorDrawable(wallpaper() ? 0 : skin.bg));
+        float veil = wallpaper() ? veil() : 1;
+        home.setBackgroundColor(veiled(veil));
+        drawer.setBackgroundColor(veiled(wallpaper() ? Math.max(.72f, veil) : 1));
+    }
+
+    private int veiled(float much) { return skin.bg & 0xFFFFFF | Math.round(255 * much) << 24; }
+
+    /** As thin as the wallpaper's main colour allows. */
+    private float veil() {
+        int main;
+        try { // newer than the Android version this is compiled against
+            Object colours = android.app.WallpaperManager.class.getMethod("getWallpaperColors", int.class).invoke(android.app.WallpaperManager.getInstance(this), 1);
+            Object c = colours.getClass().getMethod("getPrimaryColor").invoke(colours);
+            main = (Integer) c.getClass().getMethod("toArgb").invoke(c);
+        } catch (Exception unknown) {
+            return .5f;
+        }
+        for (float v = .2f; v < .9f; v += .1f) {
+            int seen = 0xFF;
+            for (int sh = 16; sh >= 0; sh -= 8) seen = seen << 8 | Math.round((main >> sh & 255) * (1 - v) + (skin.bg >> sh & 255) * v);
+            if (Skin.contrast(skin.mute, seen) >= 4.5) return v;
+        }
+        return .9f;
     }
 
     private void pad() {
@@ -566,7 +598,6 @@ public final class MainActivity extends Activity {
 
     private View buildDrawer() {
         LinearLayout v = column();
-        v.setBackgroundColor(skin.bg);
         v.setClickable(true);
         search = new EditText(this);
         search.setTypeface(text);
@@ -701,6 +732,9 @@ public final class MainActivity extends Activity {
         });
         choices(v, "Icon colours", new String[]{"Match theme", "Original"}, themedIcons() ? 0 : 1, new Pick() {
             @Override public void pick(int i) { prefs.edit().putBoolean("themed", i == 0).apply(); }
+        });
+        choices(v, "Wallpaper", new String[]{"Show", "Hide"}, wallpaper() ? 0 : 1, new Pick() {
+            @Override public void pick(int i) { prefs.edit().putBoolean("wallpaper", i == 0).apply(); }
         });
         choices(v, "Battery widget", new String[]{"Show", "Hide"}, prefs.getBoolean("battery", true) ? 0 : 1, new Pick() {
             @Override public void pick(int i) { prefs.edit().putBoolean("battery", i == 0).apply(); }
@@ -886,6 +920,7 @@ public final class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
         t.setTextColor(colour);
         t.setIncludeFontPadding(false);
+        if (colour != skin.bg && wallpaper()) t.setShadowLayer(dp(4), 0, 0, skin.bg); // stands out on any wallpaper
         return t;
     }
 
