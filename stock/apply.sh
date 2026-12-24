@@ -6,5 +6,8 @@ URL=$(sed -n 1p "$HERE/$APP/source"); AT=$(sed -n 2p "$HERE/$APP/source")
 git init -q "$TO"; cd "$TO"; git fetch -q --depth 1 "$URL" "$AT"; git checkout -q FETCH_HEAD
 # Our own app id, so it installs beside the stock app on any phone and updates with our key.
 sed -i 's/applicationId = "org.lineageos.[a-z]*"/applicationId = "os.osmium.stock.'"$APP"'"/' app/build.gradle.kts
+# Line 3 of source, if there is one, is the versionCode. Raise it for every release.
+CODE=$(sed -n 3p "$HERE/$APP/source")
+if [ -n "$CODE" ]; then sed -i "s/versionCode = 1\$/versionCode = $CODE/" app/build.gradle.kts; fi
 for p in "$HERE/$APP"/*.patch; do if [ -f "$p" ]; then git apply --whitespace=nowarn "$p"; fi; done
 if [ -d "$HERE/$APP/files" ]; then cp -r "$HERE/$APP/files/." .; fi
