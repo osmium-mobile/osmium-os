@@ -141,35 +141,101 @@ public final class Look {
 
     // ---------------------------------------------------------------- touch
 
-    /** Gives a view its touch effect. Everything here only runs while a finger is down or just after. */
+    /** Touch for a button or panel, drawn on its own body. Everything here only runs while a finger is down or just after. */
     public void feel(View v, Drawable back, int ink, int glow, float round, float px) {
-        boolean icon = back == null;
         if (touch == RIPPLE) {
-            RippleDrawable d = new RippleDrawable(ColorStateList.valueOf(clear(ink, .25f)), back, null);
-            if (icon) d.setRadius(Math.round(44 * px));
-            v.setBackground(d);
-        } else if (touch == GLOW) {
-            GradientDrawable light = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{clear(glow, icon ? .85f : .60f), clear(glow, icon ? 0 : .25f)});
-            if (icon) {
-                light.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-                light.setGradientRadius(42 * px);
-            } else light.setCornerRadius(round);
+            GradientDrawable shape = new GradientDrawable(); // keeps the ripple inside, even when the body is see-through
+            shape.setColor(0xFFFFFFFF);
+            shape.setCornerRadius(round);
+            v.setBackground(new RippleDrawable(ColorStateList.valueOf(clear(ink, .25f)), back, shape));
+        }
+        else if (touch == GLOW) {
+            GradientDrawable light = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{clear(glow, .60f), clear(glow, .25f)});
+            light.setCornerRadius(round);
             StateListDrawable when = new StateListDrawable();
             when.setEnterFadeDuration(60);
             when.setExitFadeDuration(420);
             when.addState(new int[]{android.R.attr.state_pressed}, light);
             when.addState(new int[0], new ColorDrawable(0));
-            v.setBackground(icon ? when : new LayerDrawable(new Drawable[]{back, when}));
+            v.setBackground(new LayerDrawable(new Drawable[]{back, when}));
         } else v.setBackground(back);
+        spring(v, .94f);
+    }
 
+    /** Touch for something without a body, such as an app: the light sits exactly behind {@code icon}, and only the icon moves.
+     *  The light is larger than the icon, so the parents of {@code v} must not clip their children. */
+    public void feel(View v, View icon, int ink, int glow, float radius) {
+        v.setBackground(touch == RIPPLE || touch == GLOW ? new Light(icon, touch == GLOW ? glow : ink, radius, touch == GLOW) : null);
+        spring(icon, .84f);
+    }
+
+    private void spring(View v, float small) {
         if (touch != BOUNCE && touch != GLOW) {
             v.setStateListAnimator(null);
             return;
         }
+        boolean glow = touch == GLOW;
         StateListAnimator a = new StateListAnimator();
-        a.addState(new int[]{android.R.attr.state_pressed}, size(v, touch == GLOW ? 1.04f : icon ? .84f : .94f, 90, new DecelerateInterpolator()));
-        a.addState(new int[0], size(v, 1, touch == GLOW ? 200 : 380, touch == GLOW ? new DecelerateInterpolator() : new OvershootInterpolator(3.2f)));
+        a.addState(new int[]{android.R.attr.state_pressed}, size(v, glow ? 1.04f : small, 90, new DecelerateInterpolator()));
+        a.addState(new int[0], size(v, 1, glow ? 200 : 380, glow ? new DecelerateInterpolator() : new OvershootInterpolator(3.2f)));
         v.setStateListAnimator(a);
+    }
+
+    /** A round light centred on a view, coming up while pressed and fading after. */
+    private static final class Light extends Drawable implements android.animation.ValueAnimator.AnimatorUpdateListener {
+        private final View icon;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float radius;
+        private final boolean glow;
+        private float on;
+        private boolean down;
+        private android.animation.ValueAnimator run;
+
+        Light(View icon, int colour, float radius, boolean glow) {
+            this.icon = icon;
+            this.radius = radius;
+            this.glow = glow;
+            if (glow) p.setShader(new android.graphics.RadialGradient(0, 0, radius, new int[]{clear(colour, .80f), clear(colour, .55f), clear(colour, .16f), clear(colour, 0)}, new float[]{0, .45f, .78f, 1}, Shader.TileMode.CLAMP));
+            else p.setColor(clear(colour, .22f));
+        }
+
+        @Override public void draw(Canvas c) {
+            if (on <= 0) return;
+            int a = p.getAlpha();
+            c.save();
+            c.translate((icon.getLeft() + icon.getRight()) / 2f, (icon.getTop() + icon.getBottom()) / 2f);
+            if (glow) p.setAlpha(Math.round(255 * on));
+            else p.setAlpha(Math.round(a * Math.min(1, on * 1.6f)));
+            c.drawCircle(0, 0, glow || !down ? radius : radius * (.45f + .55f * on), p);
+            c.restore();
+            p.setAlpha(a);
+        }
+
+        @Override public boolean isStateful() { return true; }
+
+        @Override protected boolean onStateChange(int[] state) {
+            boolean now = false;
+            for (int s : state) now |= s == android.R.attr.state_pressed;
+            if (now == down) return false;
+            down = now;
+            if (run != null) run.cancel();
+            run = android.animation.ValueAnimator.ofFloat(on, now ? 1 : 0);
+            run.setDuration(now ? glow ? 90 : 160 : 380);
+            run.setInterpolator(new DecelerateInterpolator());
+            run.addUpdateListener(this);
+            run.start();
+            return true;
+        }
+
+        @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+            on = (Float) a.getAnimatedValue();
+            invalidateSelf();
+            icon.invalidate();
+        }
+
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(ColorFilter f) { }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     private static AnimatorSet size(View v, float to, int ms, TimeInterpolator how) {

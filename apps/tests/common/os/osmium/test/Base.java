@@ -176,6 +176,13 @@ public abstract class Base extends Instrumentation {
         return b;
     }
 
+    protected String shell(String command) throws Exception {
+        try (java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand(command));
+             java.util.Scanner s = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+            return s.hasNext() ? s.next() : "";
+        }
+    }
+
     /** The whole screen as a person sees it, with what is behind our window. */
     protected void screen(String name) throws Exception { screen(name, 900); }
 

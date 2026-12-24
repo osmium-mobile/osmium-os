@@ -45,7 +45,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
@@ -231,13 +230,14 @@ public final class MainActivity extends Activity {
         worker.execute(new Runnable() {
             @Override public void run() {
                 final List<App> found = new ArrayList<App>();
+                Kept kept = new Kept(MainActivity.this);
                 try {
                     for (LauncherActivityInfo info : launcherApps.getActivityList(null, Process.myUserHandle())) {
                         if (info.getComponentName().getPackageName().equals(getPackageName())) continue;
                         App a = new App();
                         a.cn = info.getComponentName();
-                        a.label = String.valueOf(info.getLabel());
-                        a.icon = icon(info, size, shape, themed, s, l);
+                        a.label = kept.label(info);
+                        a.icon = kept.icon(info, size, shape, themed, s, l);
                         found.add(a);
                     }
                 } catch (RuntimeException e) {
@@ -247,6 +247,7 @@ public final class MainActivity extends Activity {
                 Collections.sort(found, new Comparator<App>() {
                     @Override public int compare(App a, App b) { return order.compare(a.label, b.label); }
                 });
+                kept.close();
                 ui.post(new Runnable() {
                     @Override public void run() {
                         if (isDestroyed()) return;
@@ -270,10 +271,11 @@ public final class MainActivity extends Activity {
         worker.execute(new Runnable() {
             @Override public void run() {
                 final Bitmap[] fresh = new Bitmap[list.size()];
+                Kept kept = new Kept(MainActivity.this);
                 try {
                     List<LauncherActivityInfo> all = launcherApps.getActivityList(null, Process.myUserHandle());
                     for (int i = 0; i < fresh.length; i++) for (LauncherActivityInfo info : all)
-                        if (info.getComponentName().equals(list.get(i).cn)) fresh[i] = icon(info, size, shape, themed, s, l);
+                        if (info.getComponentName().equals(list.get(i).cn)) fresh[i] = kept.icon(info, size, shape, themed, s, l);
                 } catch (RuntimeException e) {
                     Log.e("OsmiumHome", "Could not redraw icons", e);
                     return;
@@ -288,16 +290,6 @@ public final class MainActivity extends Activity {
                 });
             }
         });
-    }
-
-    /** One broken icon must never take the home screen down. The original is not kept: 40 of them take more memory than the rest of this app. */
-    private static Bitmap icon(LauncherActivityInfo a, int size, int shape, boolean themed, Skin s, Look l) {
-        try {
-            return Icons.render(a.getIcon(0), size, shape, themed, s, l);
-        } catch (RuntimeException e) {
-            Log.w("OsmiumHome", "Icon failed: " + a.getComponentName(), e);
-            return null;
-        }
     }
 
     /** Whichever clock app this phone uses for alarms. */
@@ -452,9 +444,10 @@ public final class MainActivity extends Activity {
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
         root.addView(customise, new FrameLayout.LayoutParams(-1, -1));
-        drawer.setVisibility(View.GONE);
         customise.setVisibility(View.GONE);
         screen = HOME;
+        if (sliding != null) sliding.cancel();
+        slide(0);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
                 insetTop = in.getSystemWindowInsetTop();
@@ -481,11 +474,12 @@ public final class MainActivity extends Activity {
         if (wallpaper()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
         getWindow().setBackgroundDrawable(new ColorDrawable(wallpaper() ? 0 : skin.bg));
-        float veil = wallpaper() ? veil() : 1;
-        home.setBackgroundColor(veiled(veil));
-        drawer.setBackgroundColor(veiled(wallpaper() ? Math.max(.72f, veil) : 1));
+        homeVeil = wallpaper() ? veil() : 1;
+        drawerVeil = wallpaper() ? Math.max(.72f, homeVeil) : 1;
+        root.setBackgroundColor(veiled(homeVeil + (drawerVeil - homeVeil) * open));
     }
 
+    private float homeVeil = 1, drawerVeil = 1;
     private Object wallpaperWatch;
 
     /** A new wallpaper can arrive a moment after its theme, and needs its own veil. */
@@ -543,7 +537,7 @@ public final class MainActivity extends Activity {
             @Override public void onClick(View x) { openClock(); }
         };
         clock.setOnClickListener(toClock);
-        look.feel(clock, null, skin.fg, skin.accent, 0, getResources().getDisplayMetrics().density);
+        look.feel(clock, new ColorDrawable(0), skin.fg, skin.accent, dp(20), getResources().getDisplayMetrics().density);
         v.addView(clock, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout line = row();
@@ -578,6 +572,9 @@ public final class MainActivity extends Activity {
         }
 
         favourites = column();
+        favourites.setClipChildren(false); // a touch lights up more than the icon
+        v.setClipChildren(false);
+        v.setClipToPadding(false);
         v.addView(favourites, new LinearLayout.LayoutParams(-1, -2));
         v.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
 
@@ -628,6 +625,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < cells; i++) {
             if (i % 4 == 0) {
                 line = row();
+                line.setClipChildren(false);
                 favourites.addView(line, i == 0 ? new LinearLayout.LayoutParams(-1, -2) : top(14));
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
@@ -658,7 +656,7 @@ public final class MainActivity extends Activity {
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(2), 0, dp(2), 0);
         c.addView(t, top(6));
-        look.feel(c, null, skin.fg, skin.accent, 0, getResources().getDisplayMetrics().density);
+        look.feel(c, c.getChildAt(0), skin.fg, skin.accent, dp(50));
         return c;
     }
 
@@ -708,6 +706,7 @@ public final class MainActivity extends Activity {
         grid.setVerticalSpacing(dp(18));
         grid.setPadding(0, dp(20), 0, dp(20));
         grid.setClipToPadding(false);
+        grid.setClipChildren(false);
         grid.setVerticalScrollBarEnabled(false);
         grid.setSelector(new ColorDrawable(0));
         adapter = new AppAdapter();
@@ -853,35 +852,70 @@ public final class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- moving between screens
 
+    private float open; // 0 is home, 1 is the drawer, and a finger can hold it anywhere between
+    private android.animation.ValueAnimator sliding;
+
+    /** Home sinks away while the drawer rises. The veil behind them changes in place, so no edge is ever seen moving. */
+    private void slide(float to) {
+        open = Math.max(0, Math.min(1, to));
+        home.setVisibility(open < 1 ? View.VISIBLE : View.INVISIBLE);
+        drawer.setVisibility(open > 0 ? View.VISIBLE : View.INVISIBLE); // kept laid out, so the first open is as smooth as the rest
+        int layer = open > 0 && open < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE; // both are drawn once and then only moved
+        if (home.getLayerType() != layer) home.setLayerType(layer, null);
+        if (drawer.getLayerType() != layer) drawer.setLayerType(layer, null);
+        home.setAlpha(Math.max(0, 1 - open / .42f)); // gone before the drawer is easy to see, so the two never mix
+        home.setScaleX(1 - .05f * open);
+        home.setScaleY(1 - .05f * open);
+        drawer.setAlpha(Math.max(0, Math.min(1, (open - .30f) / .45f)));
+        drawer.setTranslationY((1 - open) * dp(110));
+        root.setBackgroundColor(veiled(homeVeil + (drawerVeil - homeVeil) * open));
+    }
+
+    private void slideTo(final int target) {
+        if (sliding != null) sliding.cancel();
+        sliding = android.animation.ValueAnimator.ofFloat(open, target);
+        sliding.setDuration(Math.round(140 + 220 * Math.abs(target - open)));
+        sliding.setInterpolator(new android.view.animation.PathInterpolator(.15f, .75f, .2f, 1));
+        sliding.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                slide((Float) a.getAnimatedValue());
+                if (open == 0 && target == 0) tidyDrawer();
+            }
+        });
+        sliding.start();
+    }
+
+    private void tidyDrawer() {
+        if (search.length() > 0) search.setText("");
+        grid.setSelection(0);
+    }
+
     private void show(int next, boolean keyboard) {
         int before = screen;
         screen = next;
-        home.setVisibility(next == HOME ? View.VISIBLE : View.GONE);
-        drawer.setVisibility(next == DRAWER ? View.VISIBLE : View.GONE);
         customise.setVisibility(next == CUSTOMISE ? View.VISIBLE : View.GONE);
+        if (next == CUSTOMISE || before == CUSTOMISE) {
+            if (sliding != null) sliding.cancel();
+            slide(next == DRAWER ? 1 : 0);
+            if (next == CUSTOMISE) home.setVisibility(View.INVISIBLE);
+        } else slideTo(next == DRAWER ? 1 : 0);
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (next == DRAWER) {
-            if (before != DRAWER) {
-                drawer.setTranslationY(dp(72));
-                drawer.setAlpha(0);
-                drawer.animate().translationY(0).alpha(1).setDuration(220).setInterpolator(new DecelerateInterpolator(1.6f)).start();
-            }
             if (keyboard) {
                 search.requestFocus();
                 imm.showSoftInput(search, 0);
             }
         } else {
             imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
-            if (search.length() > 0) search.setText("");
             search.clearFocus();
-            grid.setSelection(0);
         }
     }
 
-    /** On home, swipe up opens the drawer and swipe down opens notifications. In the drawer, swipe down closes it. */
+    /** On home, a swipe up pulls the drawer open under the finger and a swipe down opens notifications. In the drawer, a pull down closes it. */
     private final class Root extends FrameLayout {
-        private float x0, y0;
-        private boolean done, atTop;
+        private float x0, y0, from;
+        private boolean done, atTop, pulling;
+        private android.view.VelocityTracker speed;
 
         Root(Context c) {
             super(c);
@@ -893,29 +927,41 @@ public final class MainActivity extends Activity {
         }
 
         private boolean swipe(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            int what = e.getActionMasked();
+            if (what == MotionEvent.ACTION_DOWN) {
                 x0 = e.getX();
                 y0 = e.getY();
-                done = false;
+                done = pulling = false;
                 atTop = !grid.canScrollVertically(-1);
-            } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !done) {
-                float dx = Math.abs(e.getX() - x0), dy = e.getY() - y0;
-                if (Math.abs(dy) < dp(40) || Math.abs(dy) < dx * 1.5f) return false;
-                if (screen == HOME && dy < 0) {
-                    done = true;
-                    show(DRAWER, false);
-                    return true;
+                if (speed != null) speed.recycle();
+                speed = android.view.VelocityTracker.obtain();
+            }
+            if (speed != null) speed.addMovement(e);
+            if (pulling) {
+                if (what == MotionEvent.ACTION_MOVE) slide(from + (y0 - e.getY()) / (getHeight() * .5f));
+                if (what == MotionEvent.ACTION_UP || what == MotionEvent.ACTION_CANCEL) {
+                    pulling = false;
+                    speed.computeCurrentVelocity(1000);
+                    float up = -speed.getYVelocity();
+                    boolean opens = Math.abs(up) > dp(450) ? up > 0 : open > (screen == DRAWER ? .7f : .3f);
+                    show(what == MotionEvent.ACTION_CANCEL ? screen : opens ? DRAWER : HOME, false);
                 }
-                if (screen == HOME) {
-                    done = true;
-                    openNotifications();
-                    return true;
-                }
-                if (screen == DRAWER && dy > 0 && atTop) {
-                    done = true;
-                    show(HOME, false);
-                    return true;
-                }
+                return true;
+            }
+            if (what != MotionEvent.ACTION_MOVE || done) return false;
+            float dx = Math.abs(e.getX() - x0), dy = e.getY() - y0;
+            if (Math.abs(dy) < dp(12) || Math.abs(dy) < dx * 1.5f) return false;
+            if (screen == HOME && dy < 0 || screen == DRAWER && dy > 0 && atTop) {
+                done = pulling = true;
+                if (sliding != null) sliding.cancel();
+                from = open;
+                y0 = e.getY();
+                return true;
+            }
+            if (screen == HOME && dy > dp(40)) {
+                done = true;
+                openNotifications();
+                return true;
             }
             return false;
         }

@@ -39,6 +39,18 @@ public final class Tests extends Base {
         ui(new Act() { @Override public void run() { search().setText("zzzz"); } });
         check("no match says so", new Check() { @Override public boolean ok() { return text("No app matches that") != null; } });
         ui(new Act() { @Override public void run() { app.onBackPressed(); } });
+        // Hold the drawer half way with a finger, then let it fall back.
+        long now0 = android.os.SystemClock.uptimeMillis();
+        android.os.SystemClock.sleep(600);
+        now0 = android.os.SystemClock.uptimeMillis();
+        sendPointerSync(android.view.MotionEvent.obtain(now0, now0, android.view.MotionEvent.ACTION_DOWN, w * .5f, h * .66f, 0));
+        for (int i = 1; i <= 10; i++) {
+            android.os.SystemClock.sleep(20);
+            sendPointerSync(android.view.MotionEvent.obtain(now0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, w * .5f, h * (.66f - .014f * i), 0));
+        }
+        screen("halfway", 300);
+        check("the drawer follows the finger", new Check() { @Override public boolean ok() { return grid() != null && text("Customise") != null; } });
+        sendPointerSync(android.view.MotionEvent.obtain(now0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_CANCEL, w * .5f, h * .52f, 0));
         check("back returns home", new Check() { @Override public boolean ok() { return text("Customise") != null && grid() == null; } });
         final Skin chosen = Skin.chosen(getTargetContext());
         if (chosen != null) { // Osmium Themes decides the colours
@@ -51,6 +63,15 @@ public final class Tests extends Base {
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });
         }
         final MainActivity me = (MainActivity) app;
+        shell("dumpsys gfxinfo os.osmium.home reset");
+        for (int i = 0; i < 4; i++) {
+            swipe(w * .5f, h * .7f, w * .5f, h * .3f);
+            android.os.SystemClock.sleep(400);
+            swipe(w * .5f, h * .35f, w * .5f, h * .75f);
+            android.os.SystemClock.sleep(400);
+        }
+        for (String line : shell("dumpsys gfxinfo os.osmium.home").split("\n")) if (line.matches("(Total frames|Janky frames:|50th percentile|90th percentile|99th percentile).*")) note("drawer " + line.trim());
+        check("the drawer is closed again", new Check() { @Override public boolean ok() { return grid() == null && text("Customise") != null; } });
         check("the clock knows its app" + (me.clockApp() == null ? "" : ", " + me.clockApp().cn.getPackageName()), new Check() { @Override public boolean ok() {
             View clock = (View) ((android.view.ViewGroup) ((View) text("Search apps").getParent()).getParent()).getChildAt(0);
             return me.clockApp() != null && clock.isClickable(); } });
@@ -61,18 +82,20 @@ public final class Tests extends Base {
             final String name = Look.SURFACES[k].toLowerCase();
             screen("home-" + name);
             final View cell = (View) text("Gallery").getParent();
+            ui(new Act() { @Override public void run() { cell.setLongClickable(false); } }); // taking the picture can last longer than a long press
             int[] at = new int[2];
             cell.getLocationOnScreen(at);
             long t = android.os.SystemClock.uptimeMillis();
             float x = at[0] + cell.getWidth() / 2f, y = at[1] + cell.getHeight() / 3f;
             sendPointerSync(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
             android.os.SystemClock.sleep(260);
-            final float small = cell.getScaleX();
+            final View icon = ((android.view.ViewGroup) cell).getChildAt(0);
+            final float small = icon.getScaleX();
             if (k == 2) screen("touch-" + name, 0);
             sendPointerSync(android.view.MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_CANCEL, x, y, 0));
             final boolean smaller = k == 1;
             check(name + ": an app answers the finger", new Check() { @Override public boolean ok() { return smaller ? small < .9f : small > 1.02f; } });
-            check(name + ": and comes back", new Check() { @Override public boolean ok() { return Math.abs(cell.getScaleX() - 1) < .001f; } });
+            check(name + ": and comes back", new Check() { @Override public boolean ok() { return Math.abs(icon.getScaleX() - 1) < .001f; } });
             swipe(w * .5f, h * .7f, w * .5f, h * .3f);
             screen("drawer-" + name);
             ui(new Act() { @Override public void run() { app.onBackPressed(); } });
