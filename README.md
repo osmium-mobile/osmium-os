@@ -11,7 +11,7 @@ A monochrome, privacy-first Android, built in modules. The apps and modules are 
 | `apps/themes` | Osmium Themes: 16 themes such as Ink, Cyberpunk and Sakura, or make your own; colours Osmium apps, the wallpaper and, on Osmium OS, the whole system | Built, its own tests pass on a POCO M2 Pro; system colours not run yet |
 | `stock` | Builds the stock Android 17 camera (Aperture) and gallery (Glimpse) from source, with our changes on top | Both build and open on a POCO M2 Pro; no changes added yet |
 | `boot-animation` | Draws the dot "Os" start-up animation | Built, not tested on a phone |
-| `modules` | Packs the boot animation, theme, privacy defaults and all apps as Magisk modules | Built and checked against the files of crDroid 13.2, not run on a phone |
+| `modules` | Packs the boot animation, theme, privacy defaults and all apps as Magisk modules; the apps module picks Osmium Home as the launcher on its first start | Built and checked against the files of crDroid 13.2, not run on a phone |
 | `design/screens` | The 34 screen designs | Design |
 | `demo` | The whole phone as a web page; open `index.html` | Works |
 
