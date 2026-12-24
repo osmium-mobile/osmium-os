@@ -1,0 +1,878 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 41e335b3..97239be2 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -19,16 +19,16 @@ android {
+ 	defaultConfig {
+ 		minSdk = 24
+ 		targetSdk = 37
+-		versionCode = 59
+-		versionName = "1.0.59"
+-		applicationId = "ws.xsoh.etar"
++		versionCode = 1
++		versionName = "1.0"
++		applicationId = "os.osmium.calendar"
+ 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+ 	}
+ 
+ 	buildTypes {
+ 		release {
+-			// TODO: could be enabled for ProGuard minimization
+-			isMinifyEnabled = false
++			isMinifyEnabled = true
++			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "osmium.pro")
+ 			resValue(
+ 				"string",
+ 				"search_authority",
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index cb12a6f9..f863a504 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -35,6 +35,7 @@
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ 
+     <queries>
++        <package android:name="os.osmium.themes" />
+         <intent>
+             <action android:name="android.content.SyncAdapter" />
+         </intent>
+@@ -55,8 +56,8 @@
+     <application android:name="com.android.calendar.CalendarApplication"
+         android:hardwareAccelerated="true"
+         android:icon="@mipmap/ic_launcher"
+-        android:label="@string/standalone_app_label"
+-        android:taskAffinity="ws.xsoh.etar.task"
++        android:label="@string/app_label"
++        android:taskAffinity="os.osmium.calendar.task"
+         android:requiredAccountType="*"
+         android:usesCleartextTraffic="false"
+         android:theme="@style/Theme.Etar">
+diff --git a/app/src/main/java/com/android/calendar/CalendarApplication.java b/app/src/main/java/com/android/calendar/CalendarApplication.java
+index 0529181a..ef412316 100644
+--- a/app/src/main/java/com/android/calendar/CalendarApplication.java
++++ b/app/src/main/java/com/android/calendar/CalendarApplication.java
+@@ -29,6 +29,7 @@ public class CalendarApplication extends Application {
+     @Override
+     public void onCreate() {
+         super.onCreate();
++        os.osmium.calendar.Osmium.watch(this);
+         mCurrentNightMode = getResources().getConfiguration().uiMode
+                 & Configuration.UI_MODE_NIGHT_MASK;
+ 
+diff --git a/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java b/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java
+index 9d9c2d01..02f1200c 100644
+--- a/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java
++++ b/app/src/main/java/com/android/calendar/CalendarToolbarHandler.java
+@@ -156,7 +156,7 @@ public class CalendarToolbarHandler {
+     private String buildFullDate() {
+         mStringBuilder.setLength(0);
+         String date = DateUtils.formatDateRange(mContext, mFormatter, mMilliTime, mMilliTime,
+-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_YEAR | abbrevMonthFlag(),
++                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH,
+                 mTimeZone).toString();
+         return date;
+     }
+@@ -170,6 +170,14 @@ public class CalendarToolbarHandler {
+                 ? DateUtils.FORMAT_ABBREV_MONTH : 0;
+     }
+ 
++    /** Osmium: the wide dots leave no room for a long month and a year, so the year only shows when it differs. */
++    private boolean isThisYear() {
++        Time shown = new Time(mTimeZone), now = new Time(mTimeZone);
++        shown.set(mMilliTime);
++        now.set(System.currentTimeMillis());
++        return shown.getYear() == now.getYear();
++    }
++
+     private String buildMonthYearDate() {
+         mStringBuilder.setLength(0);
+         String date = DateUtils.formatDateRange(
+@@ -178,7 +186,7 @@ public class CalendarToolbarHandler {
+                 mMilliTime,
+                 mMilliTime,
+                 DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_MONTH_DAY
+-                        | DateUtils.FORMAT_SHOW_YEAR | abbrevMonthFlag(), mTimeZone).toString();
++                        | (isThisYear() ? abbrevMonthFlag() : DateUtils.FORMAT_ABBREV_MONTH), mTimeZone).toString();
+         return date;
+     }
+ 
+diff --git a/app/src/main/java/com/android/calendar/DayView.java b/app/src/main/java/com/android/calendar/DayView.java
+index 3945ebcb..3a9af2b5 100644
+--- a/app/src/main/java/com/android/calendar/DayView.java
++++ b/app/src/main/java/com/android/calendar/DayView.java
+@@ -179,7 +179,8 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+     private final UpdateCurrentTime mUpdateCurrentTime = new UpdateCurrentTime();
+     private int mTodayJulianDay;
+ 
+-    private final Typeface mBold = Typeface.DEFAULT_BOLD;
++    private Typeface mBold = Typeface.DEFAULT_BOLD;
++    private Typeface mPlain = Typeface.DEFAULT;
+     private int mFirstJulianDay;
+     private int mLoadedFirstJulianDay = -1;
+     private int mLastJulianDay;
+@@ -763,8 +764,16 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+             DAY_HEADER_HEIGHT = (int) (DAY_HEADER_HEIGHT + DAY_HEADER_FONT_SIZE + 2);
+         }
+ 
++        // Osmium: our fonts, and the line of the present moment in the theme's accent
++        mBold = os.osmium.calendar.Osmium.font(mContext, true);
++        mPlain = os.osmium.calendar.Osmium.font(mContext, false);
++        mPaint.setTypeface(mPlain);
++        mEventTextPaint.setTypeface(mPlain);
+         mCurrentTimeLine = ResourcesCompat.getDrawable(mResources, R.drawable.timeline_indicator_holo_light, null);
+         mCurrentTimeAnimateLine = ResourcesCompat.getDrawable(mResources, R.drawable.timeline_indicator_activated_holo_light, null);
++        int accent = os.osmium.calendar.Osmium.skin(mContext).getAccent();
++        mCurrentTimeLine.mutate().setTint(accent);
++        mCurrentTimeAnimateLine.mutate().setTint(accent);
+         mExpandAlldayDrawable = ResourcesCompat.getDrawable(mResources, R.drawable.ic_expand_holo_light, null);
+         mCollapseAlldayDrawable = ResourcesCompat.getDrawable(mResources, R.drawable.ic_collapse_holo_light, null);
+         mNewEventHintColor =  ResourcesCompat.getColor(mResources, R.color.new_event_hint_text_color, null);
+@@ -885,7 +894,7 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+         mDateStrWidth += computeMaxStringWidth(0, mDayStrs, p);
+ 
+         p.setTextSize(HOURS_TEXT_SIZE);
+-        p.setTypeface(null);
++        p.setTypeface(mPlain);
+         handleOnResume();
+ 
+         String[] timeStrs = {"12 AM", "12 PM", "22:00"};
+@@ -2419,7 +2428,7 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+             p.setColor(color);
+             drawDayHeader(dayNames[dayOfWeek], day, cell, canvas, p);
+         }
+-        p.setTypeface(null);
++        p.setTypeface(mPlain);
+     }
+ 
+     private void drawCurrentTimeLine(Rect r, final int day, final int top, Canvas canvas,
+@@ -2512,7 +2521,7 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+                 p.setTextSize(NEW_EVENT_HINT_FONT_SIZE);
+                 p.setTextAlign(Paint.Align.LEFT);
+                 p.setAntiAlias(true);
+-                p.setTypeface(Typeface.defaultFromStyle(Typeface.BOLD));
++                p.setTypeface(mBold);
+                 canvas.drawText(mNewEventHintString, r.left + EVENT_TEXT_LEFT_MARGIN,
+                         r.top + Math.abs(p.getFontMetrics().ascent) + EVENT_TEXT_TOP_MARGIN , p);
+             }
+@@ -2542,7 +2551,7 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+     private void setupHourTextPaint(Paint p) {
+         p.setColor(mCalendarHourLabelColor);
+         p.setTextSize(HOURS_TEXT_SIZE);
+-        p.setTypeface(Typeface.DEFAULT);
++        p.setTypeface(mPlain);
+         p.setTextAlign(Align.LEFT);
+         p.setAntiAlias(true);
+     }
+@@ -2571,14 +2580,23 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+             p.setTextAlign(Align.LEFT);
+             p.setTextSize(DATE_HEADER_FONT_SIZE);
+ 
+-            p.setTypeface(todayIndex == day ? mBold : Typeface.DEFAULT);
+-            p.setColor(todayIndex == day? mWeek_todayColor : color);
++            p.setTypeface(os.osmium.calendar.Osmium.dots(mContext));
++            if (todayIndex == day) { // Osmium: today's date sits on a pill
++                float side = DATE_HEADER_FONT_SIZE * 0.3f, wide = p.measureText(dateNumStr);
++                float middle = y - DATE_HEADER_FONT_SIZE * 0.33f, high = DATE_HEADER_FONT_SIZE * 0.52f;
++                p.setColor(mWeek_todayColor);
++                canvas.drawRoundRect(x - side, middle - high, x + wide + side, middle + high, high, high, p);
++                p.setColor(os.osmium.calendar.Osmium.skin(mContext).getOnAccent());
++            } else {
++                p.setColor(color);
++            }
+             canvas.drawText(dateNumStr, x, y, p);
+ 
+             // Draw day of the week
+             y -= DATE_HEADER_FONT_SIZE;
+             p.setTextSize(DAY_HEADER_FONT_SIZE);
+-            p.setTypeface(Typeface.DEFAULT);
++            p.setTypeface(mPlain);
++            p.setColor(todayIndex == day ? mWeek_todayColor : color);
+             canvas.drawText(dayStr, x, y, p);
+ 
+             // To show the lunar info.
+@@ -2609,13 +2627,13 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+             // Draw day of the week
+             x = computeDayLeftPosition(day) + DAY_HEADER_ONE_DAY_LEFT_MARGIN;
+             p.setTextSize(DAY_HEADER_FONT_SIZE);
+-            p.setTypeface(Typeface.DEFAULT);
++            p.setTypeface(mPlain);
+             canvas.drawText(dayStr, x, y, p);
+ 
+             // Draw day of the month
+             x += p.measureText(dayStr) + DAY_HEADER_ONE_DAY_RIGHT_MARGIN;
+             p.setTextSize(DATE_HEADER_FONT_SIZE);
+-            p.setTypeface(todayIndex == day ? mBold : Typeface.DEFAULT);
++            p.setTypeface(os.osmium.calendar.Osmium.dots(mContext));
+             canvas.drawText(dateNumStr, x, y, p);
+         }
+     }
+@@ -3065,6 +3083,15 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+         }
+     }
+ 
++    /** Osmium: an event with soft corners. */
++    private void drawSoft(Canvas canvas, Rect r, Paint p) {
++        float round = Math.min(mScale * 8, Math.min(r.width(), r.height()) / 3f);
++        boolean was = p.isAntiAlias();
++        p.setAntiAlias(true);
++        canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, round, round, p);
++        p.setAntiAlias(was);
++    }
++
+     // Draws the "box +n" text for hidden allday events
+     protected void drawMoreAlldayEvents(Canvas canvas, int remainingEvents, int day, Paint p) {
+         int x = computeDayLeftPosition(day) + EVENT_ALL_DAY_TEXT_LEFT_MARGIN;
+@@ -3566,12 +3593,12 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+             canvas.save();
+             if (canvas.clipRect(visibleLeft, visibleTop, visibleRight, visibleBot)) {
+                 p.setShadowLayer(STAGGERED_EVENT_SHADOW_WIDTH, 0f, 0f, mStaggeredEventShadowColor);
+-                canvas.drawRect(r, p);
++                drawSoft(canvas, r, p);
+                 p.clearShadowLayer();
+             }
+             canvas.restore();
+         } else {
+-            canvas.drawRect(r, p);
++            drawSoft(canvas, r, p);
+         }
+ 
+         // Restore paint settings
+@@ -3596,7 +3623,7 @@ public class DayView extends View implements View.OnCreateContextMenuListener,
+ 
+             if (paintIt) {
+                 p.setColor(color);
+-                canvas.drawRect(r, p);
++                drawSoft(canvas, r, p);
+             }
+             p.setAntiAlias(true);
+         }
+diff --git a/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java b/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java
+index f1ef8651..f0fb2d8a 100644
+--- a/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java
++++ b/app/src/main/java/com/android/calendar/agenda/AgendaByDayAdapter.java
+@@ -18,7 +18,6 @@ package com.android.calendar.agenda;
+ 
+ import android.content.Context;
+ import android.database.Cursor;
+-import android.graphics.Typeface;
+ import android.text.TextUtils;
+ import android.text.format.DateUtils;
+ import android.view.LayoutInflater;
+@@ -263,11 +262,11 @@ public class AgendaByDayAdapter extends BaseAdapter {
+             if ((!allDay && row.mEventStartTimeMilli <= System.currentTimeMillis()) ||
+                     (allDay && row.mDay <= mTodayJulianDay)) {
+                 itemView.setBackgroundResource(DynamicThemeKt.getDrawableId(mContext, "agenda_item_bg_secondary"));
+-                title.setTypeface(Typeface.DEFAULT);
++                title.setTypeface(os.osmium.calendar.Osmium.font(mContext, false));
+                 holder.grayed = true;
+             } else {
+                 itemView.setBackgroundResource(DynamicThemeKt.getDrawableId(mContext, "agenda_item_bg_primary"));
+-                title.setTypeface(Typeface.DEFAULT_BOLD);
++                title.setTypeface(os.osmium.calendar.Osmium.font(mContext, true));
+                 holder.grayed = false;
+             }
+             holder.julianDay = row.mDay;
+diff --git a/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java b/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java
+index e20ffe40..b3b43b26 100644
+--- a/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java
++++ b/app/src/main/java/com/android/calendar/month/MonthWeekEventsView.java
+@@ -161,6 +161,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+     private int mAnimateTodayAlpha = 0;
+     private ObjectAnimator mTodayAnimator = null;
+     private int[] mDayXs;
++    private final Paint mTodayPill = new Paint();
+ 
+     /**
+      * Shows up as an error if we don't include this.
+@@ -312,14 +313,14 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         mMonthNumPaint.setTextSize(mTextSizeMonthNumber);
+         mMonthNumPaint.setColor(mMonthNumColor);
+         mMonthNumPaint.setStyle(Style.FILL);
+-        mMonthNumPaint.setTextAlign(Align.RIGHT);
+-        mMonthNumPaint.setTypeface(Typeface.DEFAULT);
++        mMonthNumPaint.setTextAlign(Align.CENTER);
++        mMonthNumPaint.setTypeface(os.osmium.calendar.Osmium.dots(getContext()));
+ 
+         mMonthNumAscentHeight = (int) (-mMonthNumPaint.ascent() + 0.5f);
+         mMonthNumHeight = (int) (mMonthNumPaint.descent() - mMonthNumPaint.ascent() + 0.5f);
+ 
+         mEventPaint = new TextPaint();
+-        mEventPaint.setFakeBoldText(true);
++        mEventPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), true));
+         mEventPaint.setAntiAlias(true);
+         mEventPaint.setTextSize(mTextSizeEventTitle);
+         mEventPaint.setColor(mMonthEventColor);
+@@ -329,7 +330,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         mFramedEventPaint = new TextPaint(mSolidBackgroundEventPaint);
+ 
+         mDeclinedEventPaint = new TextPaint();
+-        mDeclinedEventPaint.setFakeBoldText(true);
++        mDeclinedEventPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), true));
+         mDeclinedEventPaint.setAntiAlias(true);
+         mDeclinedEventPaint.setTextSize(mTextSizeEventTitle);
+         mDeclinedEventPaint.setColor(mMonthDeclinedEventColor);
+@@ -338,7 +339,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         mEventHeight = (int) (mEventPaint.descent() - mEventPaint.ascent() + 0.5f);
+ 
+         mEventExtrasPaint = new TextPaint();
+-        mEventExtrasPaint.setFakeBoldText(false);
++        mEventExtrasPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), false));
+         mEventExtrasPaint.setAntiAlias(true);
+         mEventExtrasPaint.setStrokeWidth(mEventSquareBorder);
+         mEventExtrasPaint.setTextSize(mTextSizeEvent);
+@@ -350,7 +351,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         mExtrasDescent = (int)(mEventExtrasPaint.descent() + 0.5f);
+ 
+         mEventDeclinedExtrasPaint = new TextPaint();
+-        mEventDeclinedExtrasPaint.setFakeBoldText(false);
++        mEventDeclinedExtrasPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), false));
+         mEventDeclinedExtrasPaint.setAntiAlias(true);
+         mEventDeclinedExtrasPaint.setStrokeWidth(mEventSquareBorder);
+         mEventDeclinedExtrasPaint.setTextSize(mTextSizeEvent);
+@@ -359,7 +360,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         mEventDeclinedExtrasPaint.setTextAlign(Align.LEFT);
+ 
+         mWeekNumPaint = new Paint();
+-        mWeekNumPaint.setFakeBoldText(false);
++        mWeekNumPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), false));
+         mWeekNumPaint.setAntiAlias(true);
+         mWeekNumPaint.setTextSize(mTextSizeWeekNum);
+         mWeekNumPaint.setColor(mWeekNumColor);
+@@ -487,32 +488,12 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         return day * mWidth / mNumDays;
+     }
+ 
++    /** Osmium: only a thin line between weeks. */
+     @Override
+     protected void drawDaySeparators(Canvas canvas) {
+-        final int coordinatesPerLine = 4;
+-        // There are mNumDays - 1 vertical lines and 1 horizontal, so the total is mNumDays
+-        float[] lines = new float[mNumDays * coordinatesPerLine];
+-        int i = 0;
+-
+-        // Horizontal line
+-        lines[i++] = 0;
+-        lines[i++] = 0;
+-        lines[i++] = mWidth;
+-        lines[i++] = 0;
+-        int y0 = 0;
+-        int y1 = mHeight;
+-
+-        // 6 vertical lines
+-        while (i < lines.length) {
+-            int x = computeDayLeftPosition(i / coordinatesPerLine);
+-            lines[i++] = x;
+-            lines[i++] = y0;
+-            lines[i++] = x;
+-            lines[i++] = y1;
+-        }
+         p.setColor(mDaySeparatorInnerColor);
+         p.setStrokeWidth(mDaySeparatorInnerWidth);
+-        canvas.drawLines(lines, 0, lines.length, p);
++        canvas.drawLine(0, 0, mWidth, 0, p);
+     }
+ 
+     @Override
+@@ -560,19 +541,15 @@ public class MonthWeekEventsView extends SimpleWeekView {
+             p.setColor(mMonthBGOtherColor);
+             canvas.drawRect(r, p);
+         }
+-        if (mHasToday) {
+-            int selectedColor = ContextCompat.getColor(mContext, DynamicThemeKt.getColorId(DynamicThemeKt.getPrimaryColor(mContext)));
++    }
+ 
+-            if (Utils.getSharedPreference(mContext, "pref_theme", "light").equals("light")) {
+-                p.setColor(selectedColor);
+-                p.setAlpha(72);
+-            } else {
+-                p.setColor(mMonthBGTodayColor);
+-            }
+-            r.left = computeDayLeftPosition(mTodayIndex);
+-            r.right = computeDayLeftPosition(mTodayIndex + 1);
+-            canvas.drawRect(r, p);
+-        }
++    /** Osmium: today's date sits on a pill instead of a coloured cell. */
++    private void drawTodayPill(Canvas canvas, int x, int y) {
++        float middle = y - mMonthNumPaint.getTextSize() * 0.33f;
++        float high = mMonthNumPaint.getTextSize() * 0.62f, wide = mMonthNumPaint.getTextSize() * 0.95f;
++        mTodayPill.setAntiAlias(true);
++        mTodayPill.setColor(mMonthBGTodayColor);
++        canvas.drawRoundRect(x - wide, middle - high, x + wide, middle + high, high, high, mTodayPill);
+     }
+ 
+     // Draw the "clicked" color on the tapped day
+@@ -634,7 +611,8 @@ public class MonthWeekEventsView extends SimpleWeekView {
+                 isFocusMonth = mFocusDay[i];
+                 mMonthNumPaint.setColor(isFocusMonth ? mMonthNumColor : mMonthNumOtherColor);
+             }
+-            x = computeDayLeftPosition(i - offset) - (mSidePaddingMonthNumber);
++            x = (computeDayLeftPosition(i - offset - 1) + computeDayLeftPosition(i - offset)) / 2;
++            if (mHasToday && todayIndex == i) drawTodayPill(canvas, x, y);
+             canvas.drawText(mDayNumbers[i], x, y, mMonthNumPaint);
+             if (isBold) {
+                 mMonthNumPaint.setFakeBoldText(isBold = false);
+@@ -1551,7 +1529,9 @@ public class MonthWeekEventsView extends SimpleWeekView {
+             mEventSquarePaint.setColor(getRectangleColor());
+             mEventSquarePaint.setAlpha(Utils.getEventStatusAlpha(mEvent.status,
+                     mEventSquarePaint.getAlpha()));
+-            canvas.drawRect(r, mEventSquarePaint);
++            float round = Math.min(r.width(), r.height()) / 3f; // Osmium: soft corners
++            mEventSquarePaint.setAntiAlias(true);
++            canvas.drawRoundRect(r.left, r.top, r.right, r.bottom, round, round, mEventSquarePaint);
+         }
+ 
+         protected int getAvailableSpaceForText(int spanningDays) {
+@@ -1733,7 +1713,7 @@ public class MonthWeekEventsView extends SimpleWeekView {
+         mEventExtrasPaint.setAntiAlias(true);
+         mEventExtrasPaint.setFakeBoldText(true);
+         canvas.drawText(String.format(text, remainingEvents), x, y, mEventExtrasPaint);
+-        mEventExtrasPaint.setFakeBoldText(false);
++        mEventExtrasPaint.setTypeface(os.osmium.calendar.Osmium.font(getContext(), false));
+     }
+ 
+     /**
+diff --git a/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt b/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt
+index 96cfaf41..bdc314e6 100644
+--- a/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt
++++ b/app/src/main/java/com/android/calendar/settings/GeneralPreferences.kt
+@@ -152,9 +152,9 @@ class GeneralPreferences : PreferenceFragmentCompat(),
+             ringtonePref.summary = ringtoneDisplayString ?: ""
+         }
+ 
+-        if (themePref.value == "system" && !isSystemInDarkTheme(requireActivity()) || themePref.value == "light") {
+-            preferenceScreen.removePreferenceRecursively(KEY_PURE_BLACK_NIGHT_MODE)
+-        }
++        // Osmium: the theme is chosen in Osmium Themes
++        themePref.isVisible = false
++        pureBlackNightModePref.isVisible = false
+ 
+         buildWeekStartEntries()
+         buildSnoozeDelayEntries()
+@@ -561,7 +561,7 @@ class GeneralPreferences : PreferenceFragmentCompat(),
+         const val WEEK_START_SATURDAY = "7"
+         // Default preference values
+         const val DEFAULT_DEFAULT_START = "-2"
+-        const val DEFAULT_START_VIEW = CalendarController.ViewType.WEEK
++        const val DEFAULT_START_VIEW = CalendarController.ViewType.MONTH
+         const val DEFAULT_DETAILED_VIEW = CalendarController.ViewType.DAY
+         const val DEFAULT_SHOW_WEEK_NUM = false
+         // This should match the XML file.
+diff --git a/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt b/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt
+index 89f06eb1..55fdfaf4 100644
+--- a/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt
++++ b/app/src/main/java/com/android/calendar/theme/DynamicTheme.kt
+@@ -19,6 +19,7 @@ import com.android.calendar.Utils
+ import com.android.calendar.theme.ThemeUtils.getSuffix
+ import com.android.calendar.theme.ThemeUtils.isPureBlackModeEnabled
+ import com.android.calendar.theme.model.Theme
++import os.osmium.calendar.Osmium
+ import ws.xsoh.etar.R
+ 
+ private const val TEAL: String = "teal"
+@@ -127,11 +128,7 @@ fun getWidgetBackgroundStyle(context: Context): Int {
+ }
+ 
+ fun getPrimaryColor(context: Context?): String {
+-    if (Utils.isMonetAvailable(context)) {
+-        return MONET
+-    } else {
+-        return TEAL
+-    }
++    return TEAL // Osmium: the accent of the chosen theme, not Android's own palette
+ }
+ 
+ fun getColorId(name: String): Int {
+@@ -143,6 +140,7 @@ fun getColorId(name: String): Int {
+ }
+ 
+ fun getColor(context: Context, id: String?): Int {
++    if (id != null) Osmium.color(Osmium.skin(context), id)?.let { return it }
+     val suffix = getSuffix(context)
+     val res = context.resources
+     // When aapt is called with --rename-manifest-package, the package name is changed for the
+diff --git a/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt b/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt
+index 5298c71b..9ab60a86 100644
+--- a/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt
++++ b/app/src/main/java/com/android/calendar/theme/ThemeUtils.kt
+@@ -1,26 +1,17 @@
+ package com.android.calendar.theme
+ 
+ import android.content.Context
+-import android.os.Build
+-import com.android.calendar.Utils
+ import com.android.calendar.theme.model.Theme
+ import kotlin.text.lowercase
++import os.osmium.calendar.Osmium
+ 
+ object ThemeUtils {
+ 
+-    private const val THEME_PREF = "pref_theme"
+-    private const val PURE_BLACK_NIGHT_MODE = "pref_pure_black_night_mode"
+-
+     val Context.isPureBlackModeEnabled: Boolean
+-        get() = Utils.getSharedPreference(this, PURE_BLACK_NIGHT_MODE, false)
++        get() = false // Osmium: the theme decides
+ 
+     fun getTheme(context: Context): Theme {
+-        val theme = Utils.getSharedPreference(
+-            context,
+-            THEME_PREF,
+-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Theme.SYSTEM.name else Theme.LIGHT.name
+-        )
+-        return Theme.valueOf(theme.uppercase())
++return if (Osmium.skin(context).light) Theme.LIGHT else Theme.DARK
+     }
+ 
+     fun getSuffix(context: Context): String {
+diff --git a/app/src/main/java/com/android/calendar/widget/BaseGridWidgetProvider.java b/app/src/main/java/com/android/calendar/widget/BaseGridWidgetProvider.java
+index 662187a6..ccbd3861 100644
+--- a/app/src/main/java/com/android/calendar/widget/BaseGridWidgetProvider.java
++++ b/app/src/main/java/com/android/calendar/widget/BaseGridWidgetProvider.java
+@@ -239,8 +239,8 @@ abstract class BaseGridWidgetProvider extends AppWidgetProvider {
+         int firstDayOfWeek = Utils.getFirstDayOfWeekAsCalendar(context);
+         String[] dowLabels = Utils.getDayOfWeekLabels(firstDayOfWeek);
+ 
+-        int headerColor = DynamicThemeKt.getColorId(DynamicThemeKt.getPrimaryColor(context));
+-        int backgroundColor = DynamicThemeKt.getWidgetBackgroundStyle(context);
++        int headerColor = os.osmium.calendar.Osmium.refresh(context).getBg();
++        int backgroundColor = headerColor;
+         int dowTextColor = DynamicThemeKt.getColor(context, "month_day_names_color");
+ 
+         int[] dowIds = getDowViewIds();
+@@ -256,10 +256,11 @@ abstract class BaseGridWidgetProvider extends AppWidgetProvider {
+ 
+             RemoteViews views = new RemoteViews(context.getPackageName(), getWidgetLayoutId());
+ 
+-            views.setInt(getHeaderViewId(), "setBackgroundResource", headerColor);
+-            views.setInt(getBackgroundViewId(), "setBackgroundResource", backgroundColor);
++            views.setInt(getHeaderViewId(), "setBackgroundColor", headerColor);
++            views.setInt(getBackgroundViewId(), "setBackgroundColor", backgroundColor);
+ 
+             views.setTextViewText(getTitleViewId(), title);
++            os.osmium.calendar.WidgetSkin.header(context, views, getTitleViewId(), getTitleViewId(), R.id.grid_widget_settings);
+ 
+             for (int i = 0; i < DAYS_PER_WEEK; i++) {
+                 views.setTextViewText(dowIds[i], dowLabels[i]);
+diff --git a/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetProvider.java b/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetProvider.java
+index bd7e2011..cece653e 100644
+--- a/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetProvider.java
++++ b/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetProvider.java
+@@ -225,14 +225,15 @@ public class CalendarAppWidgetProvider extends AppWidgetProvider {
+                             | DateUtils.FORMAT_NO_YEAR);
+             views.setTextViewText(R.id.day_of_week, dayOfWeek);
+             views.setTextViewText(R.id.date, date);
++            os.osmium.calendar.WidgetSkin.header(context, views, R.id.day_of_week, R.id.date, R.id.iv_settings);
+ 
+             // Set widget header background based on chosen primary app color
+-            int headerColor = DynamicThemeKt.getColorId(DynamicThemeKt.getPrimaryColor(context));
+-            views.setInt(R.id.header, "setBackgroundResource", headerColor);
++            int headerColor = os.osmium.calendar.Osmium.refresh(context).getBg();
++            views.setInt(R.id.header, "setBackgroundColor", headerColor);
+ 
+             // Set widget background color based on chosen app theme
+-            int backgroundColor = DynamicThemeKt.getWidgetBackgroundStyle(context);
+-            views.setInt(R.id.widget_background, "setBackgroundResource", backgroundColor);
++            int backgroundColor = headerColor;
++            views.setInt(R.id.widget_background, "setBackgroundColor", backgroundColor);
+ 
+             // Attach to list of events
+             views.setRemoteAdapter(R.id.events_list, updateIntent);
+diff --git a/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java b/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java
+index fbf4f25a..94ccd725 100644
+--- a/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java
++++ b/app/src/main/java/com/android/calendar/widget/CalendarAppWidgetService.java
+@@ -301,6 +301,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+             if (mModel.mEventInfos.isEmpty() || mModel.mRowInfos.isEmpty()) {
+                 RemoteViews views = new RemoteViews(mContext.getPackageName(),
+                         R.layout.appwidget_no_events);
++                views.setTextColor(R.id.no_events, os.osmium.calendar.Osmium.skin(mContext).getMute());
+                 final Intent intent = CalendarAppWidgetProvider.getLaunchFillInIntent(mContext, 0,
+                         0, 0, false);
+                 views.setOnClickFillInIntent(R.id.appwidget_no_events, intent);
+@@ -313,6 +314,7 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+                         R.layout.appwidget_day);
+                 DayInfo dayInfo = mModel.mDayInfos.get(rowInfo.mIndex);
+                 updateTextView(views, R.id.date, View.VISIBLE, dayInfo.mDayLabel);
++                views.setTextColor(R.id.date, os.osmium.calendar.Osmium.skin(mContext).getMute());
+                 return views;
+             } else {
+                 RemoteViews views;
+@@ -329,11 +331,9 @@ public class CalendarAppWidgetService extends RemoteViewsService {
+ 
+                 final long now = System.currentTimeMillis();
+                 if (!eventInfo.allDay && eventInfo.start <= now && now <= eventInfo.end) {
+-                    int past_bg_color = R.color.agenda_past_days_bar_background_color;
+-                    views.setInt(R.id.widget_row, "setBackgroundResource", past_bg_color);
++                    views.setInt(R.id.widget_row, "setBackgroundColor", os.osmium.calendar.Osmium.skin(mContext).getCard());
+                 } else {
+-                    int future_bg_color = DynamicThemeKt.getWidgetBackgroundStyle(mContext);
+-                    views.setInt(R.id.widget_row, "setBackgroundResource", future_bg_color);
++                    views.setInt(R.id.widget_row, "setBackgroundColor", os.osmium.calendar.Osmium.skin(mContext).getBg());
+                 }
+ 
+                 if (!eventInfo.allDay) {
+diff --git a/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java b/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java
+index 9dcc19ad..19f0fe2e 100644
+--- a/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java
++++ b/app/src/main/java/com/android/calendar/widget/MonthAppWidgetService.java
+@@ -162,10 +162,7 @@ public class MonthAppWidgetService extends RemoteViewsService {
+ 
+             // Set text color based on current month / today status
+             if (cell.isToday) {
+-                views.setTextColor(R.id.month_cell_day,
+-                        DynamicThemeKt.getColor(mContext, "month_widget_today_text"));
+-                views.setInt(R.id.month_cell_day, "setBackgroundResource",
+-                        DynamicThemeKt.getDrawableId(mContext, "month_widget_today_circle"));
++                os.osmium.calendar.WidgetSkin.today(mContext, views, R.id.month_cell_day);
+             } else if (cell.isCurrentMonth) {
+                 views.setTextColor(R.id.month_cell_day,
+                         DynamicThemeKt.getColor(mContext, "month_day_number"));
+diff --git a/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java b/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java
+index f7258a8b..d7eb0e70 100644
+--- a/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java
++++ b/app/src/main/java/com/android/calendar/widget/WeekAppWidgetService.java
+@@ -151,10 +151,7 @@ public class WeekAppWidgetService extends RemoteViewsService {
+ 
+             // Set text color based on today status
+             if (day.isToday) {
+-                views.setTextColor(R.id.week_cell_day,
+-                        DynamicThemeKt.getColor(mContext, "month_widget_today_text"));
+-                views.setInt(R.id.week_cell_day, "setBackgroundResource",
+-                        DynamicThemeKt.getDrawableId(mContext, "month_widget_today_circle"));
++                os.osmium.calendar.WidgetSkin.today(mContext, views, R.id.week_cell_day);
+             } else {
+                 views.setTextColor(R.id.week_cell_day,
+                         DynamicThemeKt.getColor(mContext, "month_day_number"));
+diff --git a/app/src/main/res/color/preference_material_switch_color.xml b/app/src/main/res/color/preference_material_switch_color.xml
+index 21f56169..42f4088a 100644
+--- a/app/src/main/res/color/preference_material_switch_color.xml
++++ b/app/src/main/res/color/preference_material_switch_color.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:color="@android:color/white" android:state_checked="true" />
++    <item android:color="@color/osmium_on_accent" android:state_checked="true" />
+     <item android:color="@android:color/darker_gray"/>
+ </selector>
+diff --git a/app/src/main/res/color/recurrence_bubble_text_color.xml b/app/src/main/res/color/recurrence_bubble_text_color.xml
+index 8e2e29b1..5357500c 100644
+--- a/app/src/main/res/color/recurrence_bubble_text_color.xml
++++ b/app/src/main/res/color/recurrence_bubble_text_color.xml
+@@ -18,7 +18,7 @@
+ 
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+     <item android:state_checked="true"
+-          android:color="@android:color/white" />
++          android:color="@color/osmium_on_accent" />
+     <item android:state_enabled="false"
+           android:color="@color/done_text_color_disabled"/>
+     <item
+diff --git a/app/src/main/res/layout/all_in_one_material.xml b/app/src/main/res/layout/all_in_one_material.xml
+index 5493dc8d..fccf968b 100644
+--- a/app/src/main/res/layout/all_in_one_material.xml
++++ b/app/src/main/res/layout/all_in_one_material.xml
+@@ -30,6 +30,7 @@
+                 android:layout_width="match_parent"
+                 android:layout_height="?attr/actionBarSize"
+                 android:minHeight="?attr/actionBarSize"
++                app:titleTextAppearance="@style/Osmium.Heading"
+                 app:menu="@menu/all_in_one_title_bar"
+                 app:navigationIcon="@drawable/ic_menu_navigator" />
+         </com.google.android.material.appbar.AppBarLayout>
+@@ -45,7 +46,7 @@
+             android:src="@drawable/ic_add_event"
+             app:borderWidth="0dp"
+             app:layout_anchorGravity="bottom|right|end"
+-            app:tint="@android:color/white" />
++            app:tint="@color/osmium_on_accent" />
+ 
+     </androidx.coordinatorlayout.widget.CoordinatorLayout>
+ 
+diff --git a/app/src/main/res/layout/full_month_header.xml b/app/src/main/res/layout/full_month_header.xml
+index 9e2a294e..98ae39c1 100644
+--- a/app/src/main/res/layout/full_month_header.xml
++++ b/app/src/main/res/layout/full_month_header.xml
+@@ -30,55 +30,55 @@
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ 
+     <TextView android:id="@+id/d1_label"
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ 
+     <TextView android:id="@+id/d2_label"
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ 
+     <TextView android:id="@+id/d3_label"
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ 
+     <TextView android:id="@+id/d4_label"
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ 
+     <TextView android:id="@+id/d5_label"
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ 
+     <TextView android:id="@+id/d6_label"
+         android:layout_width="0dip"
+         android:layout_height="wrap_content"
+         android:layout_weight="1"
+-        android:layout_marginEnd="6dip"
+-        android:gravity="end"
++        android:layout_marginEnd="0dip"
++        android:gravity="center"
+         style="@style/TextAppearance.MonthView_DayLabel" />
+ </LinearLayout>
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 93542a75..a7ff9b98 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/ic_launcher_background"/>
+-    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+-    <monochrome android:drawable="@drawable/ic_launcher_foreground"/>
++    <background android:drawable="@android:color/black" />
++    <foreground android:drawable="@drawable/osmium_ic_fg" />
++    <monochrome android:drawable="@drawable/osmium_ic_fg" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+index 93542a75..a7ff9b98 100644
+--- a/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
++++ b/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/ic_launcher_background"/>
+-    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+-    <monochrome android:drawable="@drawable/ic_launcher_foreground"/>
++    <background android:drawable="@android:color/black" />
++    <foreground android:drawable="@drawable/osmium_ic_fg" />
++    <monochrome android:drawable="@drawable/osmium_ic_fg" />
+ </adaptive-icon>
+diff --git a/app/src/main/res/values-night-v31/colors.xml b/app/src/main/res/values-night-v31/colors.xml
+deleted file mode 100644
+index e6008415..00000000
+--- a/app/src/main/res/values-night-v31/colors.xml
++++ /dev/null
+@@ -1,4 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-    <color name="colorSecondaryContainer">@android:color/system_accent1_800</color>
+-</resources>
+diff --git a/app/src/main/res/values-night/colors.xml b/app/src/main/res/values-night/colors.xml
+deleted file mode 100644
+index 77b07b59..00000000
+--- a/app/src/main/res/values-night/colors.xml
++++ /dev/null
+@@ -1,6 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-
+-    <color name="colorSecondaryContainer">#388d7f</color>
+-
+-</resources>
+diff --git a/app/src/main/res/values-v31/colors.xml b/app/src/main/res/values-v31/colors.xml
+deleted file mode 100644
+index 7ad8d645..00000000
+--- a/app/src/main/res/values-v31/colors.xml
++++ /dev/null
+@@ -1,5 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-    <color name="colorAccent">@android:color/system_accent1_500</color>
+-    <color name="colorSecondaryContainer">@android:color/system_accent1_200</color>
+-</resources>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index c0e05431..9ace3cdc 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -19,10 +19,10 @@
+ -->
+ <resources>
+ 
+-    <color name="colorPrimary">#41c3b1</color>
+-    <color name="colorPrimaryDark">#388d7f</color>
+-    <color name="colorSecondaryContainer">#90eee2</color>
+-    <color name="colorAccent">#1dc1ab</color>
++    <color name="colorPrimary">#707070</color>
++    <color name="colorPrimaryDark">#505050</color>
++    <color name="colorSecondaryContainer">#808080</color>
++    <color name="colorAccent">#707070</color>
+     <color name="titleTextColor">@android:color/white</color>
+     <color name="app_bar">@color/colorPrimary</color>
+ 
+@@ -180,7 +180,7 @@
+     <color name="appwidget_title">#ffffffff</color>
+     <color name="appwidget_when">#ffffffff</color>
+     <color name="appwidget_where">#ffffffff</color>
+-    <color name="appwidget_no_events">#ffffffff</color>
++    <color name="appwidget_no_events">#ff808080</color>
+     <color name="appwidget_scrollbar">#99A5A5A5</color>
+ 
+     <color name="recurrence_picker_background">#fff2f2f2</color>
+diff --git a/app/src/main/res/values/themes.xml b/app/src/main/res/values/themes.xml
+index 14c041b9..c5dc37b4 100644
+--- a/app/src/main/res/values/themes.xml
++++ b/app/src/main/res/values/themes.xml
+@@ -4,6 +4,8 @@
+ 
+     <!-- Base application theme. -->
+     <style name="BaseTheme" parent="Theme.Material3.DayNight.NoActionBar">
++        <item name="fontFamily">@font/geist</item>
++        <item name="android:fontFamily">@font/geist</item>
+         <item name="colorAccent">@color/colorAccent</item>
+         <item name="colorPrimary">@color/colorAccent</item>
+         <item name="colorSecondaryContainer">@color/colorSecondaryContainer</item>
+diff --git a/app/src/main/res/xml-v25/shortcuts.xml b/app/src/main/res/xml-v25/shortcuts.xml
+index bb9f28ec..aeccc731 100644
+--- a/app/src/main/res/xml-v25/shortcuts.xml
++++ b/app/src/main/res/xml-v25/shortcuts.xml
+@@ -8,6 +8,6 @@
+         <intent
+             android:action="android.intent.action.INSERT"
+             android:targetClass="com.android.calendar.EditEventActivity"
+-            android:targetPackage="ws.xsoh.etar" />
++            android:targetPackage="os.osmium.calendar" />
+     </shortcut>
+ </shortcuts>

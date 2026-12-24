@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Osmium
+     SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <color name="osmium_accent">#111111</color>
+    <color name="osmium_on_accent">#FFFFFF</color>
+    <style name="Osmium.Heading" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/doto</item>
+        <item name="android:fontFamily">@font/doto</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>

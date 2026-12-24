@@ -17,7 +17,7 @@ jobs:
       - name: build
         run: |
           out="$RUNNER_TEMP/out"; mkdir -p "$out"
-          for a in camera gallery; do
+          for a in camera gallery calendar; do
             if sh stock/apply.sh $a "$RUNNER_TEMP/$a" > "$out/$a.log" 2>&1 &&
               (cd "$RUNNER_TEMP/$a" && chmod +x gradlew && ./gradlew --no-daemon :app:assembleRelease) >> "$out/$a.log" 2>&1
             then cp "$RUNNER_TEMP/$a"/app/build/outputs/apk/release/*.apk "$out/$a-unsigned.apk"
