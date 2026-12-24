@@ -1,0 +1,131 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%............90%.............100%
+
+Welcome to Gradle 9.9.4!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.4/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs
+> Task :app:checkReleaseDuplicateClasses
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libcamerax_image_processing_util_jni.so, libzxingcpp_android.so. Run with --info option to learn more.
+
+> Task :app:generateReleaseResources
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:packageReleaseResources
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:processReleaseNavigationResources
+> Task :app:javaPreCompileRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:mergeReleaseArtProfile
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseRFile
+> Task :app:compileReleaseNavigationResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+
+> Task :app:processReleaseMainManifest
+package="org.lineageos.aperture" found in source AndroidManifest.xml: /home/runner/work/_temp/camera/app/src/main/AndroidManifest.xml.
+Setting the namespace via the package attribute in the source AndroidManifest.xml is no longer supported, and the value is ignored.
+Recommendation: remove package="org.lineageos.aperture" from the source AndroidManifest.xml: /home/runner/work/_temp/camera/app/src/main/AndroidManifest.xml.
+
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseStartupProfile
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseResources
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:processReleaseResources
+> Task :app:compileReleaseKotlin
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/CameraActivity.kt:40:8 'class CaptureRequestOptions : ReadableConfig' is deprecated. Use the camera2Interop or applyCamera2Interop extension functions instead, e.g., 'builder.camera2Interop { setCaptureRequestOption(key, value) }'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/CameraActivity.kt:866:33 Expression under 'when' is never equal to null.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/CameraActivity.kt:1662:59 'class CaptureRequestOptions : ReadableConfig' is deprecated. Use the camera2Interop or applyCamera2Interop extension functions instead, e.g., 'builder.camera2Interop { setCaptureRequestOption(key, value) }'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/SettingsActivity.kt:86:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/ext/CameraController.kt:8:8 'class Camera2CameraControl : UseCaseCameraControl' is deprecated. Use the CameraControl.applyCamera2Interop or CameraControl.applyCamera2InteropAsync extension functions instead, e.g., 'cameraControl.applyCamera2Interop { setCaptureRequestOption(key, value) }'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/ext/CameraController.kt:37:44 'class Camera2CameraControl : UseCaseCameraControl' is deprecated. Use the CameraControl.applyCamera2Interop or CameraControl.applyCamera2InteropAsync extension functions instead, e.g., 'cameraControl.applyCamera2Interop { setCaptureRequestOption(key, value) }'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/ext/CameraController.kt:39:34 'class Camera2CameraControl : UseCaseCameraControl' is deprecated. Use the CameraControl.applyCamera2Interop or CameraControl.applyCamera2InteropAsync extension functions instead, e.g., 'cameraControl.applyCamera2Interop { setCaptureRequestOption(key, value) }'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt:11:8 'class CaptureRequestOptions : ReadableConfig' is deprecated. Use the camera2Interop or applyCamera2Interop extension functions instead, e.g., 'builder.camera2Interop { setCaptureRequestOption(key, value) }'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/Camera.kt:12:8 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/Camera.kt:53:36 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/Camera.kt:53:56 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/Camera.kt:278:38 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/Camera.kt:291:28 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/HardwareKey.kt:26:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/HardwareKey.kt:27:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/HardwareKey.kt:28:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/models/HardwareKey.kt:29:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt:10:8 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt:111:43 'fun getExtensionEnabledCameraSelector(cameraSelector: CameraSelector, mode: Int): CameraSelector' is deprecated. Use ExtensionSessionConfig instead.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt:116:33 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/os/osmium/pro/ProCaps.kt:11:8 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+w: file:///home/runner/work/_temp/camera/app/src/main/java/os/osmium/pro/ProCaps.kt:26:24 'class Camera2CameraInfo : Any' is deprecated. Use the CameraInfo extension properties instead, e.g., 'cameraInfo.cameraId' or 'cameraInfo.cameraCharacteristics'.
+
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:compressReleaseJavaRes
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:mergeReleaseJavaResource
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:minifyReleaseWithR8
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:compileReleaseArtProfile
+> Task :app:convertShrunkResourcesToBinaryRelease
+> Task :app:optimizeReleaseResources
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+
+[Incubating] Problems report is available at: file:///home/runner/work/_temp/camera/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 4m 5s
+46 actionable tasks: 46 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
