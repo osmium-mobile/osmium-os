@@ -4,7 +4,7 @@ A monochrome, privacy-first Android, built in modules. The apps and modules are 
 
 | Folder | What it is | State |
 |---|---|---|
-| `apps/privacy` | Osmium Privacy: shows which apps can use the camera, microphone, location, SMS and more | Opens on a POCO M2 Pro with Android 12 |
+| `apps/privacy` | Osmium Privacy: shows which apps can use the camera, microphone, location, SMS and more | Opens on a POCO M2 Pro with Android 12; every page, switch and Lockdown checked on Android 12 and 17 emulators |
 | `apps/home` | Osmium Home: dot clock, battery and year dots, smooth icons, app drawer, six themes | Built, its own tests pass on a POCO M2 Pro |
 | `apps/gallery` | Osmium Gallery: photos, albums, zoom, bin; removes the location when you share a photo | Built, its own tests pass on a POCO M2 Pro |
 | `apps/camera` | Osmium Camera: simple screen for photo and video; Pro button for ISO, shutter, EV, white, focus and light graph; never saves a place | Built, its own tests pass on a POCO M2 Pro |
@@ -50,8 +50,8 @@ These phones share the Snapdragon 720G and one crDroid build, `miatoll`, so the 
 | Part | Needs | Tested on |
 |---|---|---|
 | Osmium Privacy app | Android 10 or newer, any phone | POCO M2 Pro, MIUI 14, Android 12: installs and opens |
-| Privacy app switches for tracker blocking and lock screen messages | The Osmium module; without it they open the system settings page | Not tested |
-| "Osmium Privacy" row in Settings | The Osmium module | Not tested |
+| Privacy app switches for tracker blocking and lock screen messages | The Osmium module; without it they open the system settings page | Android 12 and 17 emulators, not on a phone |
+| "Osmium Privacy" row in Settings | The Osmium module | Android 12 emulator, as a system app |
 | Boot animation, theme and privacy modules | Unlocked bootloader, Magisk; built for crDroid 13.2 (Android 17) | Not tested |
 | Demo | Any current web browser | Chrome |
 

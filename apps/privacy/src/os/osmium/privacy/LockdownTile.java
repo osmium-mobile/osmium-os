@@ -20,7 +20,7 @@ public class LockdownTile extends TileService {
             return;
         }
         // Not set up yet: open the app, where the Lockdown button asks for the permission.
-        Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(this, MainActivity.class).putExtra("lockdown", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, i, 0x04000000 /* FLAG_IMMUTABLE */));
         } else {

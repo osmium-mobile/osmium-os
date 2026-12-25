@@ -75,7 +75,7 @@ final class Scan {
             if (readers.contains(p.packageName)) add(screen, p, pm, "");
             if (listeners.contains(p.packageName)) add(notes, p, pm, "");
             if (TRACKERS.contains(p.packageName)) {
-                add(track, p, pm, p.applicationInfo.enabled ? "Running allowed" : "Turned off");
+                add(track, p, pm, "Allowed to run");
             }
         }
         groups.add(screen);
@@ -107,7 +107,8 @@ final class Scan {
         a.pkg = p.packageName;
         a.label = String.valueOf(p.applicationInfo.loadLabel(pm));
         a.system = (p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-        a.note = note;
+        // A turned off app keeps its permissions but cannot run.
+        a.note = p.applicationInfo.enabled ? note : "Turned off";
         g.apps.add(a);
         if (!a.system) g.yours++;
     }

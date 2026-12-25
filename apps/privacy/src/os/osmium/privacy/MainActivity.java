@@ -1,6 +1,8 @@
 package os.osmium.privacy;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.app.admin.DevicePolicyManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -26,6 +28,9 @@ import java.util.List;
 public class MainActivity extends Activity {
     private static final int WHITE = 0xFFFFFFFF, GREY = 0xFF9E9E9E, CARD = 0xFF141414;
     private static final String DNS = "dns.adguard-dns.com";
+    /** Private DNS servers known to block trackers. Any other server only hides the lookups. */
+    private static final String[] BLOCKERS = {"adguard-dns.com", "adguard.com", "nextdns.io", "adblock.dns.mullvad.net",
+            "base.dns.mullvad.net", "extended.dns.mullvad.net", "family.dns.mullvad.net", "all.dns.mullvad.net"};
 
     private List<Scan.Group> groups;
     private String open; // title of the open group, or null on the first page
@@ -34,6 +39,16 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (b != null) open = b.getString("open");
+        show();
+    }
+
+    /** From the quick settings tile: the Lockdown button is at the top of the first page. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (!i.getBooleanExtra("lockdown", false)) return;
+        open = null;
+        scroll = null;
+        homeY = 0;
         show();
     }
 
@@ -72,10 +87,12 @@ public class MainActivity extends Activity {
 
     private ScrollView scroll;
     private String shown = "";
+    private int homeY; // where the first page was left, so Back returns to the same row
 
-    private void show() {
+    void show() {
         String page = open == null ? "" : open;
-        final int y = scroll != null && page.equals(shown) ? scroll.getScrollY() : 0;
+        if (scroll != null && shown.isEmpty()) homeY = scroll.getScrollY();
+        final int y = page.isEmpty() ? homeY : scroll != null && page.equals(shown) ? scroll.getScrollY() : 0;
         shown = page;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -99,8 +116,10 @@ public class MainActivity extends Activity {
         final boolean can = checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS")
                 == PackageManager.PERMISSION_GRANTED;
         section(root, "Protection");
-        final boolean dns = "hostname".equals(global("private_dns_mode"));
-        row(root, "Block trackers and ads", dns ? "On, through " + global("private_dns_specifier") : "Off", dns ? "On" : "Off",
+        final String server = "hostname".equals(global("private_dns_mode")) ? global("private_dns_specifier") : null;
+        final boolean dns = blocks(server);
+        row(root, "Block trackers and ads", dns ? "Through " + server : server != null ? "Your Private DNS, " + server + ", may not block them"
+                        : "Apps can reach known trackers", dns ? "On" : "Off",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         if (!can) {
@@ -118,7 +137,7 @@ public class MainActivity extends Activity {
                 hidden ? "On" : "Off", new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         if (!can) {
-                            toast("Choose \"Hide sensitive content\" for the lock screen");
+                            toast("Look for the lock screen here and hide sensitive content");
                             go(new Intent("android.settings.NOTIFICATION_SETTINGS"));
                             return;
                         }
@@ -127,20 +146,28 @@ public class MainActivity extends Activity {
                     }
                 });
         final boolean admin = Admin.on(this);
-        row(root, "Lockdown", admin ? "Locks now. Only your PIN opens it, not fingerprint" : "Tap to allow this, then use it here or from quick settings",
-                admin ? "Lock" : "Set up", new View.OnClickListener() {
+        final boolean pin = ((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isDeviceSecure();
+        row(root, "Lockdown", !admin ? "Tap to allow this, then use it here or from quick settings"
+                        : pin ? "Locks now. Only your PIN, pattern or password opens it" : "Set a screen lock first. Without one, anyone can open the phone",
+                admin && pin ? "Lock" : "Set up", new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        if (Admin.on(MainActivity.this)) Admin.lock(MainActivity.this);
-                        else go(Admin.ask(MainActivity.this));
+                        if (!Admin.on(MainActivity.this)) go(Admin.ask(MainActivity.this));
+                        else if (!pin) go(new Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD));
+                        else Admin.lock(MainActivity.this);
                     }
                 });
         if (admin) {
             row(root, "Turn off Lockdown", "Needed before this app can be removed", "", new View.OnClickListener() {
-                @Override public void onClick(View v) {
+                @Override public void onClick(final View v) {
                     Admin.dpm(MainActivity.this).removeActiveAdmin(Admin.name(MainActivity.this));
+                    // Android takes it away a moment later, on a slow phone after seconds.
                     v.postDelayed(new Runnable() {
-                        @Override public void run() { if (!isDestroyed()) show(); }
-                    }, 400);
+                        int left = 50;
+                        @Override public void run() {
+                            if (isDestroyed() || !v.isAttachedToWindow()) return;
+                            if (Admin.on(MainActivity.this) && left-- > 0) v.postDelayed(this, 200); else show();
+                        }
+                    }, 200);
                 }
             });
         }
@@ -249,6 +276,12 @@ public class MainActivity extends Activity {
         t.setTextSize(sp);
         t.setTextColor(color);
         return t;
+    }
+
+    static boolean blocks(String server) {
+        if (server == null || server.contains("unfiltered")) return false;
+        for (String b : BLOCKERS) if (server.equals(b) || server.endsWith("." + b)) return true;
+        return false;
     }
 
     private String global(String key) {
