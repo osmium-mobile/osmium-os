@@ -169,7 +169,11 @@ public class MainActivity extends Activity {
         group(c, "Colour", colour);
         group(c, "One colour", mono);
         if (Store.chosen(this) != null) c.addView(button("Undo all themes", false, new Tap() {
-            @Override public void tap() { Phone.undo(MainActivity.this); draw(); }
+            @Override public void tap() {
+                Phone.undo(MainActivity.this);
+                draw();
+                new Thread(new Runnable() { @Override public void run() { Phone.repaint(getApplicationContext()); } }).start();
+            }
         }), at(-1, -2, px(28)));
         return v;
     }

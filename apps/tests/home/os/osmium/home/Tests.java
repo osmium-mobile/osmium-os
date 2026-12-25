@@ -203,6 +203,7 @@ public final class Tests extends Base {
             getTargetContext().getSharedPreferences("home", Context.MODE_PRIVATE).edit().putInt("theme", before).commit();
             app.recreate();
         } });
+        Look.repaint(getTargetContext()); // our wallpaper followed Paper, so it goes back too
         check("the old theme is put back", new Check() { @Override public boolean ok() { return theme() == before; } });
     }
 }

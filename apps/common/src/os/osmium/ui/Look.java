@@ -55,14 +55,21 @@ public final class Look {
 
     /** Whether the wallpaper on the phone right now is the one Osmium Themes drew for its theme. */
     public static boolean ownPaper(Context c) {
-        try (Cursor q = c.getContentResolver().query(Skin.THEMES, null, null, null, null)) {
-            if (q == null || !q.moveToFirst() || q.getColumnIndex("paper") < 0) return false;
-            int drawn = q.getInt(q.getColumnIndex("paper"));
+        try {
+            android.os.Bundle b = c.getContentResolver().call(Skin.THEMES, "paper", null, null);
+            int drawn = b == null ? 0 : b.getInt("paper");
             Object now = android.app.WallpaperManager.class.getMethod("getWallpaperId", int.class).invoke(android.app.WallpaperManager.getInstance(c), 1);
             return drawn > 0 && now.equals(drawn);
         } catch (Exception notThere) {
             return false;
         }
+    }
+
+    /** Asks Osmium Themes to redraw its wallpaper in the colours just chosen. Slow, so never on the main thread. */
+    public static void repaint(Context c) {
+        try {
+            c.getContentResolver().call(Skin.THEMES, "repaint", null, null);
+        } catch (RuntimeException notThere) { /* then there is no drawing of ours either */ }
     }
 
     // ---------------------------------------------------------------- surfaces

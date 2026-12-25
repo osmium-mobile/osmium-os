@@ -61,11 +61,11 @@ final class Phone {
         return true;
     }
 
-    /** Back to the colours the phone had before the first theme. */
+    /** Back to the colours the phone had before the first theme. A wallpaper drawn here still needs repaint() after this. */
     static void undo(Context c) {
         String before = Store.prefs(c).getString("before", null);
         if (before != null && canTheme(c)) Settings.Secure.putString(c.getContentResolver(), KEY, before.isEmpty() ? null : before);
-        Store.prefs(c).edit().remove("before").remove("chosen").remove("surface").remove("touch").remove("buzz").apply();
+        Store.prefs(c).edit().remove("before").remove("paper").remove("chosen").remove("surface").remove("touch").remove("buzz").apply();
         c.getContentResolver().notifyChange(Current.URI, null);
     }
 
@@ -81,14 +81,36 @@ final class Phone {
         return b;
     }
 
-    static boolean wallpaper(Context c, Skin s, int pattern) {
+    /** The wallpaper now on the home screen (1) or lock screen (2). Below 1 when there is none of its own. */
+    static int paperNow(Context c, int which) {
+        try {
+            return (Integer) WallpaperManager.class.getMethod("getWallpaperId", int.class).invoke(WallpaperManager.getInstance(c), which);
+        } catch (ReflectiveOperationException e) {
+            return -1;
+        }
+    }
+
+    /** Draws our wallpaper again in the colours Osmium apps wear now. Anything the person has put there since is left alone. */
+    static synchronized boolean repaint(Context c) {
+        int pattern = Store.prefs(c).getInt("pattern", 0), drawn = Store.prefs(c).getInt("drawn", 0);
+        if (pattern < 1 || pattern >= Patterns.NAMES.length || drawn < 1 || drawn != paperNow(c, 1)) return false;
+        int lock = paperNow(c, 2);
+        return wallpaper(c, Skin.shared(c), pattern, lock > 0 && lock != Store.prefs(c).getInt("drawnLock", 0) ? 1 : 3);
+    }
+
+    static boolean wallpaper(Context c, Skin s, int pattern) { return wallpaper(c, s, pattern, 3); }
+
+    /** {@code where}: 1 for the home screen, 3 for the lock screen too. */
+    private static synchronized boolean wallpaper(Context c, Skin s, int pattern, int where) {
         android.util.DisplayMetrics m = new android.util.DisplayMetrics();
         ((android.view.WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(m);
         Bitmap b = wallpaper(s, pattern, Math.min(m.widthPixels, m.heightPixels), Math.max(m.widthPixels, m.heightPixels));
         try {
             WallpaperManager w = WallpaperManager.getInstance(c);
-            Object id = WallpaperManager.class.getMethod("setBitmap", Bitmap.class, Rect.class, boolean.class, int.class).invoke(w, b, null, true, 3); // home and lock screen
-            Store.prefs(c).edit().putInt("paper", (Integer) id).apply(); // so Home knows it goes with the theme
+            Object id = WallpaperManager.class.getMethod("setBitmap", Bitmap.class, Rect.class, boolean.class, int.class).invoke(w, b, null, true, where);
+            // "paper" tells Home that it goes with the theme. The rest is for drawing it again in other colours.
+            Store.prefs(c).edit().putInt("paper", (Integer) id).putInt("drawn", (Integer) id).putInt("pattern", pattern).apply();
+            if (where == 3) Store.prefs(c).edit().putInt("drawnLock", paperNow(c, 2)).apply(); // else the lock screen holds the person's own
             c.getContentResolver().notifyChange(Current.URI, null);
             return (Integer) id > 0;
         } catch (ReflectiveOperationException e) {

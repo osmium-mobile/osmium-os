@@ -881,14 +881,18 @@ public final class MainActivity extends Activity {
             GradientDrawable box = round(s.bg, 20);
             box.setStroke(dp(i == current ? 3 : 1), i == current ? skin.fg : skin.dim);
             tile.setBackground(ripple(box));
-            tile.addView(label("12", dot, 36, s.fg));
-            tile.addView(label(s.name, bold, 14, s.fg), top(4));
+            TextView twelve = label("12", dot, 36, s.fg), name = label(s.name, bold, 14, s.fg);
+            twelve.setShadowLayer(0, 0, 0, 0); // these sit on their own theme's colour, not on the wallpaper
+            name.setShadowLayer(0, 0, 0, 0);
+            tile.addView(twelve);
+            tile.addView(name, top(4));
             tile.setSelected(i == current);
             tile.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View x) {
                     prefs.edit().putInt("theme", pick).apply();
                     getContentResolver().notifyChange(ThemeProvider.URI, null);
                     changed();
+                    new Thread(new Runnable() { @Override public void run() { Look.repaint(getApplicationContext()); } }).start();
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(104), 1);

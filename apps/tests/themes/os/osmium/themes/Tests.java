@@ -61,6 +61,10 @@ public class Tests extends os.osmium.test.Base {
         final SharedPreferences prefs = Store.prefs(getTargetContext());
         final String chosen = prefs.getString("chosen", null), mine = prefs.getString("mine", null);
         final Look was = Store.look(getTargetContext());
+        final int drawn = prefs.getInt("drawn", 0), pattern = prefs.getInt("pattern", 0);
+        prefs.edit().putInt("drawn", Phone.paperNow(getTargetContext(), 1) + 1).putInt("pattern", 3).commit();
+        check("a wallpaper that is not ours is left alone", new Check() { @Override public boolean ok() { return !Phone.repaint(getTargetContext()); } });
+        prefs.edit().putInt("drawn", drawn).putInt("pattern", pattern).commit();
         try {
             open(MainActivity.class);
             check("the list shows", new Check() { @Override public boolean ok() { return text("Themes") != null && text("Cyberpunk") != null && text("Make your own") != null; } });
