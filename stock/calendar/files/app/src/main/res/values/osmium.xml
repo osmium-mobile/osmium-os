@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Osmium
+     SPDX-License-Identifier: GPL-3.0-only
+-->
+<resources>
+    <color name="osmium_accent">#111111</color>
+    <color name="osmium_on_accent">#FFFFFF</color>
+    <string name="osmium_phone_calendar">Phone calendar</string>
+    <string name="osmium_on_this_phone">On this phone</string>
+    <string name="osmium_sync_on">Syncs by itself</string>
+    <string name="osmium_sync_off">Sync is off for this account</string>
+    <string name="osmium_sync_phone_off">Auto sync is off on this phone</string>
+    <string name="osmium_sync_none">No app on this phone syncs this account</string>
+    <string name="osmium_add_calendar">Add a calendar</string>
+    <plurals name="osmium_not_synced">
+        <item quantity="one">%d calendar is not synced</item>
+        <item quantity="other">%d calendars are not synced</item>
+    </plurals>
+    <string name="osmium_not_synced_open">Tap to see them</string>
+    <string name="osmium_not_synced_close">Tap to hide them</string>
+    <string name="osmium_once_title">Show the same event once</string>
+    <string name="osmium_once_summary">When two calendars hold the same event, such as a holiday</string>
+    <style name="Osmium.Heading" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/doto</item>
+        <item name="android:fontFamily">@font/doto</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>
