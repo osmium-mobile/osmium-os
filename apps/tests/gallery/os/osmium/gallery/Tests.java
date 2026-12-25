@@ -11,7 +11,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.List;
 
-/** Uses the made-up pictures and the video called osmtest_*; never opens anyone's own photos. */
+/** Uses the made-up pictures and the video called osmtest_* (osmtest_v1.mp4 lies beside these tests); never opens anyone's own photos. */
 public final class Tests extends Base {
     private View tile(int n) { return kind(root(), "Tile", new int[]{n}); }
     private Viewer viewer() { return (Viewer) kind(root(), "Viewer", new int[]{0}); }
@@ -50,9 +50,10 @@ public final class Tests extends Base {
         final File film2 = Copies.clean(c, v1.uri, v1.mime, true, "test_2");
         final android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
         r.setDataSource(film2.getPath());
-        check("the shared video has no location and still plays as long", new Check() { @Override public boolean ok() {
-            return r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION) == null && r.getFrameAtTime(0) != null
-                && Math.abs(Long.parseLong(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)) - v1.length) < 50; } });
+        check("the shared video has no location", new Check() { @Override public boolean ok() {
+            return r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION) == null; } });
+        check("the shared video still shows a picture and is as long", new Check() { @Override public boolean ok() {
+            return r.getFrameAtTime(0) != null && Math.abs(Long.parseLong(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)) - v1.length) < 50; } });
         check("other apps cannot reach other files", new Check() { @Override public boolean ok() {
             try { c.getContentResolver().openInputStream(Uri.parse("content://os.osmium.gallery.share/..%2F..%2Fshared_prefs%2Fx.jpg")); return false; }
             catch (Exception x) { return true; } } });
