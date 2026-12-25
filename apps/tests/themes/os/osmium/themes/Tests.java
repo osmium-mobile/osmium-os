@@ -8,8 +8,37 @@ import java.util.Random;
 import os.osmium.ui.Look;
 import os.osmium.ui.Skin;
 
-/** Never touches the wallpaper, and puts the chosen theme back at the end. */
+/** Never touches the wallpaper, and puts the chosen theme back at the end.
+ *  With "-e paper yes" it does something else: puts Horizon on this phone, undoes it, and leaves Horizon in the colours after the undo. */
 public class Tests extends os.osmium.test.Base {
+    private boolean paper;
+
+    @Override public void onCreate(android.os.Bundle b) {
+        paper = b != null && "yes".equals(b.getString("paper"));
+        super.onCreate(b);
+    }
+
+    private void paper() throws Exception {
+        final android.content.Context c = getTargetContext();
+        open(MainActivity.class);
+        final int first = Phone.paperNow(c, 1);
+        note("wallpaper before " + first + ", lock " + Phone.paperNow(c, 2) + ", ours " + Phone.ours(c));
+        ui(new Act() { @Override public void run() { a().go(MainActivity.ONE, named("Cyberpunk")); text("Horizon").performClick(); text("Apply").performClick(); } });
+        check("the app says the wallpaper is set", new Check() { @Override public boolean ok() { return text("Applied to Osmium apps. System colours need Osmium OS. Wallpaper set.") != null || text("Applied to the whole phone. Wallpaper set.") != null; } });
+        android.os.SystemClock.sleep(1500);
+        final int second = Phone.paperNow(c, 1);
+        note("after Apply " + second + ", lock " + Phone.paperNow(c, 2) + ", remembered " + Store.prefs(c).getInt("drawn", 0));
+        check("it is a new wallpaper and we know it as ours", new Check() { @Override public boolean ok() { return second != first && Phone.ours(c) == 3; } });
+        ui(new Act() { @Override public void run() { a().go(MainActivity.ONE, named("Sakura")); } });
+        check("the next theme starts with Horizon chosen", new Check() { @Override public boolean ok() { return text("Horizon").isSelected() && !text("Keep mine").isSelected(); } });
+        ui(new Act() { @Override public void run() { a().onBackPressed(); text("Undo all themes").performClick(); } });
+        check("undo takes the theme away", new Check() { @Override public boolean ok() { return Store.chosen(c) == null; } });
+        check("and draws the wallpaper again", new Check() { @Override public boolean ok() { return Phone.paperNow(c, 1) != second && Phone.ours(c) == 3; } });
+        check("Home hears that it goes with the colours", new Check() { @Override public boolean ok() { return Look.ownPaper(c); } });
+        note("after undo " + Phone.paperNow(c, 1) + ", lock " + Phone.paperNow(c, 2) + ", colours " + Skin.shared(c).name);
+        ui(new Act() { @Override public void run() { a().finish(); } });
+    }
+
     private MainActivity a() { return (MainActivity) app; }
 
     private static double worst(Skin s) {
@@ -24,6 +53,7 @@ public class Tests extends os.osmium.test.Base {
     }
 
     @Override protected void tests() throws Exception {
+        if (paper) { paper(); return; }
         check("every theme can be read", new Check() { @Override public boolean ok() { for (Skin s : Skin.ALL) if (worst(s) < 4.5) return false; return true; } });
         check("any theme you make can be read", new Check() { @Override public boolean ok() {
             Random r = new Random(7);

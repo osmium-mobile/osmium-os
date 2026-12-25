@@ -90,10 +90,16 @@ final class Phone {
         }
     }
 
+    /** The pattern on the home screen now, or 0 when the wallpaper there is not one of ours. */
+    static int ours(Context c) {
+        int pattern = Store.prefs(c).getInt("pattern", 0), drawn = Store.prefs(c).getInt("drawn", 0);
+        return pattern > 0 && pattern < Patterns.NAMES.length && drawn > 0 && drawn == paperNow(c, 1) ? pattern : 0;
+    }
+
     /** Draws our wallpaper again in the colours Osmium apps wear now. Anything the person has put there since is left alone. */
     static synchronized boolean repaint(Context c) {
-        int pattern = Store.prefs(c).getInt("pattern", 0), drawn = Store.prefs(c).getInt("drawn", 0);
-        if (pattern < 1 || pattern >= Patterns.NAMES.length || drawn < 1 || drawn != paperNow(c, 1)) return false;
+        int pattern = ours(c);
+        if (pattern == 0) return false;
         int lock = paperNow(c, 2);
         return wallpaper(c, Skin.shared(c), pattern, lock > 0 && lock != Store.prefs(c).getInt("drawnLock", 0) ? 1 : 3);
     }

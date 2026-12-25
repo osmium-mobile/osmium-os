@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         if (screen == LIST && root.getChildCount() > 0) listAt = root.getChildAt(0).getScrollY();
         screen = to;
         shown = s;
-        pattern = 0;
+        pattern = to == ONE ? Phone.ours(this) : 0; // our wallpaper takes the new colours too, unless you say otherwise
         look = Store.look(this);
         draw();
     }
