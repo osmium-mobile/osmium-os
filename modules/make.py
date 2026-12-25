@@ -51,17 +51,16 @@ for p in vendor.camera.aux.packagelist persist.vendor.camera.aux.packagelist per
   resetprop -n $p "$new"
 done
 '''
-# The signed stock camera with Pro controls goes in stock/out; stock/ builds it.
-CAMERA={'system/app/OsmiumStockCamera/OsmiumStockCamera.apk':open('../stock/out/OsmiumStockCamera.apk','rb').read()}
 # Raise a module's number when its content changes.
-CODE={'Osmium-05-apps':3}
-def app(n): return {f'system/app/Osmium{n}/Osmium{n}.apk':open(f'../apps/out/Osmium{n}.apk','rb').read()}
+CODE={'Osmium-04-privacy-app':3,'Osmium-05-apps':4}
+# The signed stock camera with Pro controls and the calendar go in stock/out; stock/ builds them.
+def app(n,at='apps'): return {f'system/app/Osmium{n}/Osmium{n}.apk':open(f'../{at}/out/Osmium{n}.apk','rb').read()}
 mods={
 'Osmium-01-boot-animation':('Boot animation','Osmium dot boot animation',{'system/product/media/bootanimation.zip':open('../boot-animation/bootanimation.zip','rb').read()}),
 'Osmium-02-monochrome-theme':('Monochrome theme','System-wide black and white colours, dark mode on',{'service.sh':WAIT+THEME+DONE,'uninstall.sh':'#!/system/bin/sh\n(until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done; settings delete secure theme_customization_overlay_packages; cmd uimode night auto) &\n'}),
 'Osmium-03-privacy-defaults':('Privacy defaults','Tracker-blocking DNS, no background Wi-Fi/Bluetooth scanning, private lock screen',{'service.sh':WAIT+PRIV+DONE,'uninstall.sh':'#!/system/bin/sh\n(until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done; settings put global private_dns_mode opportunistic; settings delete global private_dns_specifier; settings put secure lock_screen_allow_private_notifications 1) &\n'}),
 'Osmium-04-privacy-app':('Osmium Privacy','Privacy app, Settings page and Lockdown tile',{'system/app/OsmiumPrivacy/OsmiumPrivacy.apk':open('../apps/privacy/OsmiumPrivacy.apk','rb').read(),'service.sh':APPS}),
-'Osmium-05-apps':('Osmium apps','Home, Gallery, Camera and Themes as part of the system',{**app('Home'),**app('Gallery'),**CAMERA,**app('Themes'),'post-fs-data.sh':LENS,'service.sh':APPS.replace('#!/system/bin/sh\n','#!/system/bin/sh\nMODDIR=${0%/*}\n').replace('os.osmium.privacy','os.osmium.themes')+HOME}),
+'Osmium-05-apps':('Osmium apps','Home, Gallery, Camera, Calendar and Themes as part of the system',{**app('Home'),**app('Gallery'),**app('StockCamera','stock'),**app('Calendar','stock'),**app('Themes'),'post-fs-data.sh':LENS,'service.sh':APPS.replace('#!/system/bin/sh\n','#!/system/bin/sh\nMODDIR=${0%/*}\n').replace('os.osmium.privacy','os.osmium.themes')+HOME}),
 }
 for f,(name,desc,files) in mods.items():
     with zipfile.ZipFile(f'out/{f}.zip','w',zipfile.ZIP_DEFLATED) as z:
